@@ -50,7 +50,8 @@ type DownloadLog struct {
 }
 
 type DailyStat struct {
-	Date  string `json:"date"`
-	Count int64  `json:"count"`
-	Size  int64  `json:"size"`
+	Date      string `json:"date"`
+	Count     int64  `json:"count"`
+	Size      int64  `json:"size"`
+	Downloads int64  `json:"downloads"`
 }

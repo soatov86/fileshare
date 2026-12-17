@@ -327,6 +327,18 @@ header h1 {
     letter-spacing: 0.01em;
 }
 
+.chart-range-btn {
+    background: rgba(148,163,184,0.15);
+    color: var(--text-muted);
+    border: 1px solid transparent;
+}
+.chart-range-btn:hover { background: rgba(148,163,184,0.25); }
+.chart-range-btn.active {
+    background: linear-gradient(135deg, #a78bfa, #3b82f6);
+    color: #fff;
+    font-weight: 600;
+}
+
 .btn-large {
     padding: 18px 36px;
     font-size: 1.1rem;

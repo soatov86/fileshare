@@ -1208,6 +1208,9 @@ func handleAdminShares(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, shareOut{ShareRecord: s, Expired: isExpired(s), LimitHit: isLimitReached(s), FileCount: len(files), Files: fis, Username: username})
 	}
+	if out == nil {
+		out = []shareOut{}
+	}
 	jsonOut(w, out)
 }
 
@@ -1227,7 +1230,7 @@ func handleAdminDaily(w http.ResponseWriter, r *http.Request) {
 	if v, err := strconv.Atoi(r.URL.Query().Get("days")); err == nil && v > 0 {
 		days = v
 	}
-	stats, _ := db.GetDailyUploads(days)
+	stats, _ := db.GetDailyActivity(days)
 	jsonOut(w, stats)
 }
 

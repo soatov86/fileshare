@@ -14,7 +14,7 @@ function loadShares() {
             const tbody = document.getElementById('sharesBody');
             if (!tbody) return;
             if (!shares || shares.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8">${t('dash.noSharesLink')}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="9">${t('dash.noSharesLink')}</td></tr>`;
                 return;
             }
             tbody.innerHTML = shares.map(s => {
@@ -23,6 +23,7 @@ function loadShares() {
                 else if (s.limit_hit) status = '<span class="status-badge status-limit"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> ' + t('admin.shares.limitHit') + '</span>';
                 return `
                 <tr>
+                    <td><input type="checkbox" class="share-check" value="${s.id}" onchange="updateBulkDeleteBtn()"></td>
                     <td>
                         <div class="link-cell">
                             <a href="/s/${s.token}" target="_blank" class="token-link" title="${window.location.origin}/s/${s.token}">${s.token}</a>
@@ -41,11 +42,36 @@ function loadShares() {
                     </td>
                 </tr>`;
             }).join('');
+            updateBulkDeleteBtn();
         })
         .catch(() => {
             const tbody = document.getElementById('sharesBody');
-            if (tbody) tbody.innerHTML = `<tr><td colspan="8">${t('dash.loadFailed')}</td></tr>`;
+            if (tbody) tbody.innerHTML = `<tr><td colspan="9">${t('dash.loadFailed')}</td></tr>`;
         });
+}
+
+function toggleAllShares(master) {
+    document.querySelectorAll('.share-check').forEach(cb => cb.checked = master.checked);
+    updateBulkDeleteBtn();
+}
+
+function updateBulkDeleteBtn() {
+    const checked = document.querySelectorAll('.share-check:checked').length;
+    const btn = document.getElementById('bulkDeleteBtn');
+    if (btn) btn.style.display = checked > 0 ? 'inline-flex' : 'none';
+    const master = document.getElementById('selectAllShares');
+    if (master) {
+        const total = document.querySelectorAll('.share-check').length;
+        master.checked = total > 0 && checked === total;
+    }
+}
+
+function bulkDeleteShares() {
+    const ids = Array.from(document.querySelectorAll('.share-check:checked')).map(cb => cb.value);
+    if (ids.length === 0) return;
+    if (!confirm(t('dash.bulkDeleteConfirm').replace('{n}', ids.length))) return;
+    Promise.all(ids.map(id => fetch(`/api/share/delete/${id}`, {method: 'DELETE'})))
+        .then(() => loadShares());
 }
 
 function extendShare(id) {

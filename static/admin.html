@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin panel — FileShare</title>
-    <link rel="stylesheet" href="/static/style.css?v=17">
+    <link rel="stylesheet" href="/static/style.css?v=18">
     <link rel="stylesheet" href="/static/light.css?v=2">
     <script src="/static/theme.js?v=3"></script>
-    <script src="/static/i18n.js?v=16"></script>
+    <script src="/static/i18n.js?v=17"></script>
 </head>
 <body>
     <div class="container container-wide">
@@ -97,8 +97,23 @@
 
                 <!-- Grafik -->
                 <div class="files-section glass-card" style="margin-bottom:24px;">
-                    <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> <span data-i18n="admin.chart30">So'nggi 30 kun</span></h2>
-                    <canvas id="dailyChart" height="220"></canvas>
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                        <h2 style="margin:0;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> <span id="chartTitle" data-i18n="admin.chart30">So'nggi 30 kun</span></h2>
+                        <div style="display:flex;gap:6px;">
+                            <button class="btn btn-small chart-range-btn" data-days="7" onclick="setChartRange(7)" style="padding:4px 12px;">7</button>
+                            <button class="btn btn-small chart-range-btn active" data-days="30" onclick="setChartRange(30)" style="padding:4px 12px;">30</button>
+                            <button class="btn btn-small chart-range-btn" data-days="90" onclick="setChartRange(90)" style="padding:4px 12px;">90</button>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:24px;flex-wrap:wrap;margin:12px 0;font-size:0.85rem;">
+                        <div><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:linear-gradient(180deg,#a78bfa,#3b82f6);margin-right:6px;"></span><span data-i18n="admin.chart.uploads">Yuklangan fayllar</span>: <b id="chartTotalUploads">0</b></div>
+                        <div><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#f59e0b;margin-right:6px;"></span><span data-i18n="admin.chart.downloads">Yuklab olishlar</span>: <b id="chartTotalDownloads">0</b></div>
+                        <div><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#10b981;margin-right:6px;"></span><span data-i18n="admin.chart.volume">Hajm</span>: <b id="chartTotalSize">0 B</b></div>
+                    </div>
+                    <div style="position:relative;">
+                        <canvas id="dailyChart" height="240"></canvas>
+                        <div id="chartTooltip" style="display:none;position:absolute;pointer-events:none;background:rgba(15,23,42,0.92);color:#fff;padding:8px 12px;border-radius:8px;font-size:0.8rem;white-space:nowrap;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,0.3);"></div>
+                    </div>
                 </div>
             </div>
 
@@ -123,7 +138,7 @@
                                 <th data-i18n="admin.shares.th.actions">Amallar</th>
                             </tr>
                         </thead>
-                        <tbody id="sharesBody"><tr><td colspan="9">Yuklanmoqda...</td></tr></tbody>
+                        <tbody id="sharesBody"><tr><td colspan="9" data-i18n="dash.loading">Yuklanmoqda...</td></tr></tbody>
                     </table>
                 </div>
             </div>
@@ -136,7 +151,7 @@
                         <thead>
                             <tr><th data-i18n="admin.users.th.login">Login</th><th data-i18n="admin.users.th.fullName">Ism familiya</th><th data-i18n="admin.users.th.phone">Telefon</th><th data-i18n="admin.users.th.department">Bo'lim</th><th data-i18n="admin.users.th.position">Lavozim</th><th data-i18n="admin.users.th.role">Rol</th><th data-i18n="admin.users.th.created">Yaratilgan</th><th data-i18n="admin.shares.th.actions">Amallar</th></tr>
                         </thead>
-                        <tbody id="usersBody"><tr><td colspan="8">Yuklanmoqda...</td></tr></tbody>
+                        <tbody id="usersBody"><tr><td colspan="8" data-i18n="dash.loading">Yuklanmoqda...</td></tr></tbody>
                     </table>
                 </div>
             </div>
@@ -166,7 +181,7 @@
                         <thead>
                             <tr><th data-i18n="admin.audit.th.time">Vaqt</th><th data-i18n="admin.shares.th.user">Foydalanuvchi</th><th data-i18n="admin.audit.th.action">Amal</th><th data-i18n="admin.audit.th.detail">Tafsilot</th><th data-i18n="admin.audit.th.ip">IP</th></tr>
                         </thead>
-                        <tbody id="auditBody"><tr><td colspan="5">Yuklanmoqda...</td></tr></tbody>
+                        <tbody id="auditBody"><tr><td colspan="5" data-i18n="dash.loading">Yuklanmoqda...</td></tr></tbody>
                     </table>
                 </div>
             </div>
@@ -250,7 +265,7 @@
                 <div class="table-wrapper" style="margin-top:20px;">
                     <table>
                         <thead><tr><th data-i18n="admin.ips.th.ip">IP</th><th data-i18n="admin.ips.th.comment">Izoh</th><th data-i18n="admin.ips.th.added">Qo'shilgan</th><th data-i18n="admin.ips.th.action">Amal</th></tr></thead>
-                        <tbody id="ipsBody"><tr><td colspan="4">Yuklanmoqda...</td></tr></tbody>
+                        <tbody id="ipsBody"><tr><td colspan="4" data-i18n="dash.loading">Yuklanmoqda...</td></tr></tbody>
                     </table>
                 </div>
             </div>
@@ -423,41 +438,168 @@
             });
         }
 
-        function loadDaily() {
-            fetch('/admin/api/daily?days=30').then(r => r.json()).then(data => {
-                const canvas = document.getElementById('dailyChart');
-                const ctx = canvas.getContext('2d');
-                canvas.width = canvas.offsetWidth;
-                const W = canvas.width, H = 220;
-                ctx.clearRect(0, 0, W, H);
-                if (!data || data.length === 0) {
-                    ctx.fillStyle = '#94a3b8';
-                    ctx.fillText(t('admin.analytics.noData'), W/2 - 50, H/2);
-                    return;
-                }
-                const max = Math.max(...data.map(d => d.count), 1);
-                const bw = W / data.length;
-                data.forEach((d, i) => {
-                    const h = (d.count / max) * (H - 40);
-                    const x = i * bw, y = H - 20 - h;
-                    const grad = ctx.createLinearGradient(0, y, 0, H - 20);
-                    grad.addColorStop(0, '#a78bfa');
-                    grad.addColorStop(1, '#3b82f6');
-                    ctx.fillStyle = grad;
-                    ctx.fillRect(x + 2, y, bw - 4, h);
-                });
-                ctx.fillStyle = '#94a3b8';
-                ctx.font = '11px sans-serif';
-                ctx.fillText(data[0].date, 4, H - 4);
-                ctx.fillText(data[data.length-1].date, W - 70, H - 4);
-            });
+        let chartRangeDays = 30;
+        let chartData = [];
+
+        function setChartRange(days) {
+            chartRangeDays = days;
+            document.querySelectorAll('.chart-range-btn').forEach(b => b.classList.toggle('active', +b.dataset.days === days));
+            const titles = {7: 'admin.chart7', 30: 'admin.chart30', 90: 'admin.chart90'};
+            const el = document.getElementById('chartTitle');
+            el.setAttribute('data-i18n', titles[days]);
+            el.textContent = t(titles[days]);
+            loadDaily();
         }
 
-        function loadShares() {
+        function loadDaily() {
+            fetch('/admin/api/daily?days=' + chartRangeDays).then(r => r.json()).then(data => {
+                chartData = data || [];
+                drawDailyChart();
+                updateChartKPI();
+            }).catch(() => { chartData = []; drawDailyChart(); });
+        }
+
+        function updateChartKPI() {
+            const totalUp = chartData.reduce((a, d) => a + d.count, 0);
+            const totalDl = chartData.reduce((a, d) => a + (d.downloads || 0), 0);
+            const totalSz = chartData.reduce((a, d) => a + d.size, 0);
+            document.getElementById('chartTotalUploads').textContent = totalUp;
+            document.getElementById('chartTotalDownloads').textContent = totalDl;
+            document.getElementById('chartTotalSize').textContent = formatSize(totalSz);
+        }
+
+        function drawDailyChart() {
+            const canvas = document.getElementById('dailyChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const W = canvas.offsetWidth, H = 240;
+            canvas.width = W * dpr; canvas.height = H * dpr;
+            canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, W, H);
+
+            if (!chartData || chartData.length === 0) {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '13px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(t('admin.analytics.noData'), W / 2, H / 2);
+                ctx.textAlign = 'left';
+                return;
+            }
+
+            const padL = 42, padR = 10, padT = 14, padB = 26;
+            const plotW = W - padL - padR, plotH = H - padT - padB;
+            const maxVal = Math.max(...chartData.map(d => Math.max(d.count, d.downloads || 0)), 1);
+            // yaxshi yumaloq bosqich
+            const step = Math.pow(10, Math.floor(Math.log10(maxVal)));
+            const niceMax = Math.ceil(maxVal / step) * step;
+            const yScale = v => padT + plotH - (v / niceMax) * plotH;
+
+            // gorizontal to'r chiziqlar + y o'q
+            ctx.font = '10px sans-serif';
+            ctx.textAlign = 'right';
+            for (let i = 0; i <= 4; i++) {
+                const v = niceMax / 4 * i;
+                const y = yScale(v);
+                ctx.strokeStyle = 'rgba(148,163,184,0.2)';
+                ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillText(Math.round(v), padL - 6, y + 3);
+            }
+
+            const n = chartData.length;
+            const slot = plotW / n;
+            const barW = Math.max(2, Math.min(18, slot * 0.32));
+
+            // ustunlar: yuklash (gradient) + yuklab olish (sariq)
+            chartData.forEach((d, i) => {
+                const cx = padL + slot * i + slot / 2;
+                const hU = (d.count / niceMax) * plotH;
+                const grad = ctx.createLinearGradient(0, padT + plotH - hU, 0, padT + plotH);
+                grad.addColorStop(0, '#a78bfa');
+                grad.addColorStop(1, '#3b82f6');
+                ctx.fillStyle = grad;
+                roundRectTop(ctx, cx - barW - 1, yScale(d.count), barW, hU, Math.min(3, barW / 2));
+                const hD = ((d.downloads || 0) / niceMax) * plotH;
+                ctx.fillStyle = '#f59e0b';
+                roundRectTop(ctx, cx + 1, yScale(d.downloads || 0), barW, hD, Math.min(3, barW / 2));
+            });
+
+            // o'rtacha chiziq (yuklashlar bo'yicha)
+            const avg = chartData.reduce((a, d) => a + d.count, 0) / n;
+            const yAvg = yScale(avg);
+            ctx.strokeStyle = 'rgba(16,185,129,0.7)';
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.moveTo(padL, yAvg); ctx.lineTo(W - padR, yAvg); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#10b981';
+            ctx.textAlign = 'left';
+            ctx.font = '10px sans-serif';
+            ctx.fillText('≈' + avg.toFixed(1), padL + 4, yAvg - 4);
+
+            // x o'q sanalari (bir xil oraliq bilan)
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '10px sans-serif';
+            ctx.textAlign = 'center';
+            const labelEvery = Math.max(1, Math.ceil(n / 8));
+            chartData.forEach((d, i) => {
+                if (i % labelEvery === 0 || i === n - 1) {
+                    ctx.fillText(d.date.slice(5), padL + slot * i + slot / 2, H - 8);
+                }
+            });
+            ctx.textAlign = 'left';
+
+            // tooltip uchun ustun koordinatalarini saqlash
+            canvas._chartGeom = {padL, padT, plotW, plotH, slot, n};
+        }
+
+        function roundRectTop(ctx, x, y, w, h, r) {
+            if (h <= 0) return;
+            r = Math.min(r, h, w / 2);
+            ctx.beginPath();
+            ctx.moveTo(x, y + h);
+            ctx.lineTo(x, y + r);
+            ctx.arcTo(x, y, x + r, y, r);
+            ctx.arcTo(x + w, y, x + w, y + r, r);
+            ctx.lineTo(x + w, y + h);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Tooltip
+        (function() {
+            const canvas = document.getElementById('dailyChart');
+            const tip = document.getElementById('chartTooltip');
+            if (!canvas || !tip) return;
+            canvas.addEventListener('mousemove', e => {
+                if (!chartData.length || !canvas._chartGeom) return;
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const g = canvas._chartGeom;
+                const i = Math.floor((x - g.padL) / g.slot);
+                if (i < 0 || i >= g.n) { tip.style.display = 'none'; return; }
+                const d = chartData[i];
+                tip.innerHTML = `<b>${d.date}</b><br>⬆ ${d.count} · ${formatSize(d.size)}<br>⬇ ${d.downloads || 0}`;
+                tip.style.display = 'block';
+                const tw = tip.offsetWidth;
+                tip.style.left = Math.min(Math.max(0, x - tw / 2), rect.width - tw) + 'px';
+                tip.style.top = Math.max(0, e.clientY - rect.top - 70) + 'px';
+            });
+            canvas.addEventListener('mouseleave', () => tip.style.display = 'none');
+        })();
+
+        let sharesCache = null;
+
+        function loadShares(force) {
             fetch('/admin/api/shares').then(r => r.json()).then(shares => {
+                const key = JSON.stringify(shares || []);
+                if (!force && key === sharesCache) return; // o'zgarmagan — qayta chizmaslik
+                sharesCache = key;
                 const tbody = document.getElementById('sharesBody');
+                if (!tbody) return;
                 const filter = (document.getElementById('searchShares').value || '').toLowerCase();
-                const list = shares.filter(s => !filter || s.token.includes(filter) || (s.expires_at||'').includes(filter));
+                const list = (shares || []).filter(s => !filter || s.token.includes(filter) || (s.expires_at||'').includes(filter));
                 if (list.length === 0) {
                     tbody.innerHTML = `<tr><td colspan="9">${t('admin.shares.none')}</td></tr>`;
                     return;
@@ -567,8 +709,8 @@
             });
         }
 
-        function extendShare(id) { fetch(`/admin/api/share/${id}/extend/7`, {method:'POST'}).then(() => loadShares()); }
-        function deleteShare(id) { if(confirm(t('admin.common.delete'))) fetch(`/admin/api/share/${id}`, {method:'DELETE'}).then(() => {loadShares(); loadStats();}); }
+        function extendShare(id) { fetch(`/admin/api/share/${id}/extend/7`, {method:'POST'}).then(() => loadShares(true)); }
+        function deleteShare(id) { if(confirm(t('admin.common.delete'))) fetch(`/admin/api/share/${id}`, {method:'DELETE'}).then(() => {loadShares(true); loadStats();}); }
         function deleteUser(id) { if(confirm(t('admin.common.delete'))) fetch(`/admin/api/user/${id}`, {method:'DELETE'}).then(() => loadUsers()); }
 
         function testLdap() {
@@ -621,7 +763,7 @@
             });
         }
 
-        document.getElementById('searchShares').addEventListener('input', loadShares);
+        document.getElementById('searchShares').addEventListener('input', () => loadShares(true));
 
         function loadServerStatus() {
             fetch('/admin/api/server-status').then(r => r.json()).then(s => {

@@ -648,6 +648,41 @@ func (db *DB) GetDailyUploads(days int) ([]DailyStat, error) {
 	return stats, nil
 }
 
+// GetDailyActivity — kunlik yuklash (fayllar) va yuklab olishlar soni
+func (db *DB) GetDailyActivity(days int) ([]DailyStat, error) {
+	rows, err := db.conn.Query(`
+		SELECT d.date,
+		       COALESCE(u.cnt, 0), COALESCE(u.sz, 0),
+		       COALESCE(dl.cnt, 0)
+		FROM (
+			SELECT date(created_at) as date FROM files WHERE created_at >= date('now', ?)
+			UNION
+			SELECT date(downloaded_at) as date FROM download_logs WHERE downloaded_at >= date('now', ?)
+		) d
+		LEFT JOIN (
+			SELECT date(created_at) as date, COUNT(*) cnt, COALESCE(SUM(size),0) sz
+			FROM files WHERE created_at >= date('now', ?) GROUP BY date(created_at)
+		) u ON u.date = d.date
+		LEFT JOIN (
+			SELECT date(downloaded_at) as date, COUNT(*) cnt
+			FROM download_logs WHERE downloaded_at >= date('now', ?) GROUP BY date(downloaded_at)
+		) dl ON dl.date = d.date
+		ORDER BY d.date`,
+		fmt.Sprintf("-%d days", days), fmt.Sprintf("-%d days", days),
+		fmt.Sprintf("-%d days", days), fmt.Sprintf("-%d days", days))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var stats []DailyStat
+	for rows.Next() {
+		var s DailyStat
+		rows.Scan(&s.Date, &s.Count, &s.Size, &s.Downloads)
+		stats = append(stats, s)
+	}
+	return stats, nil
+}
+
 // ---------- Settings ----------
 
 func (db *DB) GetSetting(key string) string {
