@@ -361,6 +361,7 @@ func main() {
 	mux.HandleFunc("/", handleUploadPage)
 	mux.HandleFunc("/api/upload", handleUpload)
 	mux.HandleFunc("/api/folders", handleFolders)
+	mux.HandleFunc("/api/folders/", handleFolders)
 	mux.HandleFunc("/api/folder-files/", handleFolderFiles)
 	mux.HandleFunc("/s/", handleSharePage)
 	mux.HandleFunc("/d/", handleDownload)
