@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/static/style.css?v=18">
     <link rel="stylesheet" href="/static/light.css?v=2">
     <script src="/static/theme.js?v=3"></script>
-    <script src="/static/i18n.js?v=18"></script>
+    <script src="/static/i18n.js?v=19"></script>
 </head>
 <body>
     <div class="container container-wide">
@@ -201,6 +201,7 @@
                 <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="admin.security.title">Xavfsizlik — 2FA</span></h2>
                 <div class="settings-form">
                     <p data-i18n="admin.security.desc">Google Authenticator yoki boshqa TOTP ilovasi bilan ikki bosqichli kirish:</p>
+                    <div id="sec2faStatus" style="margin-bottom:12px;font-weight:600;"></div>
                     <div id="qr2faBox" style="display:none;">
                         <img id="qr2faImg" alt="2FA QR" width="200" height="200">
                         <p data-i18n="admin.security.scan">Kodni ilovaga skanerlang va pastdagi maydonga kiriting:</p>
@@ -208,7 +209,8 @@
                         <button class="btn btn-success" onclick="enable2FA()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> <span data-i18n="admin.security.enable">Yoqish</span></button>
                     </div>
                     <div id="qr2faActions">
-                        <button class="btn btn-primary" onclick="setup2FA()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="admin.security.setup">2FA sozlash</span></button>
+                        <button class="btn btn-primary" id="btn2faSetup" onclick="setup2FA()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="admin.security.setup">2FA sozlash</span></button>
+                        <button class="btn btn-danger" id="btn2faDisable" onclick="disable2FA()" style="display:none;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> <span data-i18n="admin.security.disable">2FA ni o'chirish</span></button>
                     </div>
                     <span id="sec2faMsg"></span>
                 </div>
@@ -896,12 +898,28 @@
             window.open('/admin/report', '_blank');
         }
 
-        function setup2FA() {
-            fetch('/admin/api/2fa/setup').then(r => r.json()).then(d => {
-                document.getElementById('qr2faBox').style.display = 'block';
-                document.getElementById('qr2faImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(d.uri);
-                document.getElementById('sec2faMsg').textContent = '';
+        function load2FAStatus() {
+            fetch('/admin/api/2fa/status').then(r => r.json()).then(d => {
+                const statusEl = document.getElementById('sec2faStatus');
+                const setupBtn = document.getElementById('btn2faSetup');
+                const disableBtn = document.getElementById('btn2faDisable');
+                if (d.enabled) {
+                    statusEl.innerHTML = '<span style="color:#10b981;">✓ ' + t('admin.security.enabled') + '</span>';
+                    setupBtn.style.display = 'none';
+                    disableBtn.style.display = 'inline-flex';
+                } else {
+                    statusEl.innerHTML = '<span style="color:var(--text-muted);">' + t('admin.security.disabled') + '</span>';
+                    setupBtn.style.display = 'inline-flex';
+                    disableBtn.style.display = 'none';
+                }
             });
+        }
+
+        function setup2FA() {
+            // QR kod serverdan PNG sifatida keladi (tashqi API EMAS)
+            document.getElementById('qr2faImg').src = '/admin/api/2fa/setup?t=' + Date.now();
+            document.getElementById('qr2faBox').style.display = 'block';
+            document.getElementById('sec2faMsg').textContent = '';
         }
 
         function enable2FA() {
@@ -911,8 +929,25 @@
                 .then(r => r.json())
                 .then(d => {
                     if (d.ok) {
-                        document.getElementById('sec2faMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.security.enabled');
                         document.getElementById('qr2faBox').style.display = 'none';
+                        document.getElementById('sec2faMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.security.enabled');
+                        load2FAStatus();
+                    } else {
+                        document.getElementById('sec2faMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> ' + (d.error || t('admin.common.error'));
+                    }
+                });
+        }
+
+        function disable2FA() {
+            const code = prompt(t('admin.security.disableConfirm'));
+            if (!code) return;
+            const body = new URLSearchParams({code});
+            fetch('/admin/api/2fa/disable', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body})
+                .then(r => r.json())
+                .then(d => {
+                    if (d.ok) {
+                        document.getElementById('sec2faMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.security.disabled');
+                        load2FAStatus();
                     } else {
                         document.getElementById('sec2faMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> ' + (d.error || t('admin.common.error'));
                     }
@@ -1030,7 +1065,7 @@
             if (e.key === 'Enter') searchFiles();
         });
 
-        loadStats(); loadDaily(); loadShares(); loadUsers(); loadServerStatus(); loadAnalytics(); loadAudit(); loadTelegram(); loadIPs(); loadSettings(); loadOnline();
+        loadStats(); loadDaily(); loadShares(); loadUsers(); loadServerStatus(); loadAnalytics(); loadAudit(); loadTelegram(); loadIPs(); loadSettings(); loadOnline(); load2FAStatus();
         setInterval(() => { loadStats(); loadShares(); loadServerStatus(); loadOnline(); }, 15000);
 
         function loadOnline() {

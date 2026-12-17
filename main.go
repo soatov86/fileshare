@@ -222,6 +222,8 @@ var errMessages = map[string][3]string{
 	"reg_taken":        {"Bu login band", "Этот логин занят", "This username is taken"},
 	"reg_disabled":     {"Ro'yxatdan o'tish vaqtincha o'chirilgan", "Регистрация временно отключена", "Registration is temporarily disabled"},
 	"av_blocked":       {"Fayl(x)lar virusli deb topildi — yuklash bloklandi", "Файл(ы) определены как вирусные — загрузка заблокирована", "File(s) detected as malicious — upload blocked"},
+	"2fa_bad_code":     {"2FA kodi noto'g'ri", "Неверный код 2FA", "Invalid 2FA code"},
+	"2fa_not_setup":    {"2FA sozlanmagan", "2FA не настроена", "2FA is not configured"},
 }
 
 func detectLang(r *http.Request) int {
@@ -394,6 +396,10 @@ func main() {
 	mux.HandleFunc("/admin/api/types", handleAdminTypes)
 	mux.HandleFunc("/admin/api/audit", handleAdminAudit)
 	mux.HandleFunc("/admin/api/audit-actions", handleAdminAuditActions)
+	mux.HandleFunc("/admin/api/2fa/setup", handle2FASetup)
+	mux.HandleFunc("/admin/api/2fa/enable", handle2FAEnable)
+	mux.HandleFunc("/admin/api/2fa/disable", handle2FADisable)
+	mux.HandleFunc("/admin/api/2fa/status", handle2FAStatus)
 	mux.HandleFunc("/admin/api/search", handleAdminSearch)
 	mux.HandleFunc("/admin/api/ips", handleAdminIPs)
 	mux.HandleFunc("/admin/api/ip/", handleAdminIPAction)
@@ -697,6 +703,31 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 			tmpl.ExecuteTemplate(w, "login.html", map[string]interface{}{"Error": i18nErr(r, "login_wrong"), "RegEnabled": db.GetSetting("registration_enabled") != "0"})
 			return
 		}
+
+		// 2FA tekshiruvi — agar foydalanuvchida yoqilgan bo'lsa
+		if u.TotpEnabled {
+			totpCode := r.FormValue("totp_code")
+			if totpCode == "" {
+				// Kod kiritilmagan — 2FA sahifasini ko'rsatish
+				tmpl.ExecuteTemplate(w, "login.html", map[string]interface{}{
+					"Show2FA":    true,
+					"Username":   u.Username,
+					"RegEnabled": db.GetSetting("registration_enabled") != "0",
+				})
+				return
+			}
+			if !verifyTotpForLogin(u.Username, totpCode) {
+				db.AddAudit(u.Username, "login_failed", "2fa kod noto'g'ri", clientIP(r))
+				tmpl.ExecuteTemplate(w, "login.html", map[string]interface{}{
+					"Show2FA":    true,
+					"Username":   u.Username,
+					"Error":      i18nErr(r, "2fa_bad_code"),
+					"RegEnabled": db.GetSetting("registration_enabled") != "0",
+				})
+				return
+			}
+		}
+
 		// Yangi sessiya tokeni yaratish
 		sessionToken := randomToken() + randomToken()
 		db.CreateSession(u.Username, sessionToken)

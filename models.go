@@ -11,6 +11,8 @@ type UserRecord struct {
 	Phone        string    `json:"phone"`
 	Department   string    `json:"department"`
 	Position     string    `json:"position"`
+	TotpSecret   string    `json:"-"`
+	TotpEnabled  bool      `json:"totp_enabled"`
 	CreatedAt    time.Time `json:"created_at"`
 }
 

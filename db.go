@@ -211,6 +211,13 @@ func NewDB(path string) (*DB, error) {
 		conn.Exec("ALTER TABLE users ADD COLUMN position TEXT DEFAULT ''")
 	}
 
+	// Migratsiya: users jadvaliga 2FA ustunlari
+	conn.QueryRow("SELECT COUNT(*) FROM pragma_table_info('users') WHERE name='totp_secret'").Scan(&colCount)
+	if colCount == 0 {
+		conn.Exec("ALTER TABLE users ADD COLUMN totp_secret TEXT DEFAULT ''")
+		conn.Exec("ALTER TABLE users ADD COLUMN totp_enabled INTEGER DEFAULT 0")
+	}
+
 	return &DB{conn: conn}, nil
 }
 
@@ -232,19 +239,41 @@ func (db *DB) GetUser(username string) (*UserRecord, error) {
 	u := &UserRecord{}
 	var hash string
 	var isAdmin int
+	var totpEnabled int
 	var createdAt time.Time
-	err := db.conn.QueryRow("SELECT id, username, password_hash, is_admin, COALESCE(full_name,''), COALESCE(phone,''), COALESCE(department,''), COALESCE(position,''), created_at FROM users WHERE username = ?", username).
-		Scan(&u.ID, &u.Username, &hash, &isAdmin, &u.FullName, &u.Phone, &u.Department, &u.Position, &createdAt)
+	err := db.conn.QueryRow("SELECT id, username, password_hash, is_admin, COALESCE(full_name,''), COALESCE(phone,''), COALESCE(department,''), COALESCE(position,''), COALESCE(totp_secret,''), COALESCE(totp_enabled,0), created_at FROM users WHERE username = ?", username).
+		Scan(&u.ID, &u.Username, &hash, &isAdmin, &u.FullName, &u.Phone, &u.Department, &u.Position, &u.TotpSecret, &totpEnabled, &createdAt)
 	if err != nil {
 		return nil, err
 	}
 	u.IsAdmin = isAdmin == 1
+	u.TotpEnabled = totpEnabled == 1
 	u.CreatedAt = createdAt
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte("")); err == nil {
 		// empty password check skipped
 	}
 	u.PasswordHash = hash
 	return u, nil
+}
+
+// ---------- 2FA (TOTP) ----------
+
+// SetUserTotpSecret — foydalanuvchiga TOTP secret o'rnatish (setup bosqichi)
+func (db *DB) SetUserTotpSecret(username, secret string) error {
+	_, err := db.conn.Exec("UPDATE users SET totp_secret = ? WHERE username = ?", secret, username)
+	return err
+}
+
+// EnableUserTotp — 2FA ni yoqish (kod tekshirilgandan keyin)
+func (db *DB) EnableUserTotp(username string) error {
+	_, err := db.conn.Exec("UPDATE users SET totp_enabled = 1 WHERE username = ?", username)
+	return err
+}
+
+// DisableUserTotp — 2FA ni o'chirish
+func (db *DB) DisableUserTotp(username string) error {
+	_, err := db.conn.Exec("UPDATE users SET totp_enabled = 0, totp_secret = '' WHERE username = ?", username)
+	return err
 }
 
 // UpdateUserLDAPAttributes — LDAP'dan kelgan atributlarni saqlash
@@ -347,7 +376,7 @@ func (db *DB) CleanupOldSessions() {
 }
 
 func (db *DB) GetAllUsers() ([]UserRecord, error) {
-	rows, err := db.conn.Query("SELECT id, username, password_hash, is_admin, COALESCE(full_name,''), COALESCE(phone,''), COALESCE(department,''), COALESCE(position,''), created_at FROM users ORDER BY created_at DESC")
+	rows, err := db.conn.Query("SELECT id, username, password_hash, is_admin, COALESCE(full_name,''), COALESCE(phone,''), COALESCE(department,''), COALESCE(position,''), COALESCE(totp_secret,''), COALESCE(totp_enabled,0), created_at FROM users ORDER BY created_at DESC")
 	if err != nil {
 		return nil, err
 	}
@@ -357,11 +386,13 @@ func (db *DB) GetAllUsers() ([]UserRecord, error) {
 		u := UserRecord{}
 		var hash string
 		var isAdmin int
-		err := rows.Scan(&u.ID, &u.Username, &hash, &isAdmin, &u.FullName, &u.Phone, &u.Department, &u.Position, &u.CreatedAt)
+		var totpEnabled int
+		err := rows.Scan(&u.ID, &u.Username, &hash, &isAdmin, &u.FullName, &u.Phone, &u.Department, &u.Position, &u.TotpSecret, &totpEnabled, &u.CreatedAt)
 		if err != nil {
 			continue
 		}
 		u.IsAdmin = isAdmin == 1
+		u.TotpEnabled = totpEnabled == 1
 		u.PasswordHash = hash
 		users = append(users, u)
 	}
