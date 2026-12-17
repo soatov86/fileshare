@@ -220,7 +220,15 @@
                     </div>
                     <div id="qr2faActions" style="display:flex;gap:8px;flex-wrap:wrap;">
                         <button class="btn btn-primary" id="btn2faSetup" onclick="setup2FA()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="admin.security.setup">2FA sozlash</span></button>
-                        <button class="btn btn-danger" id="btn2faDisable" onclick="disable2FA()" style="display:none;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> <span data-i18n="admin.security.disable">2FA ni o'chirish</span></button>
+                        <button class="btn btn-danger" id="btn2faDisable" onclick="showDisable2FA()" style="display:none;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> <span data-i18n="admin.security.disable">2FA ni o'chirish</span></button>
+                    </div>
+                    <div id="disable2faBox" style="display:none;margin-top:12px;background:rgba(239,68,68,0.08);border-radius:12px;padding:14px;max-width:400px;">
+                        <p style="margin:0 0 8px;font-size:0.85rem;" data-i18n="admin.security.disableConfirm">2FA ni o'chirish uchun joriy kodni kiriting:</p>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <input type="text" id="disable2faCode" placeholder="6 raqamli kod" data-i18n-placeholder="admin.security.code" inputmode="numeric" maxlength="6" style="max-width:160px;">
+                            <button class="btn btn-danger" onclick="disable2FA()"><span data-i18n="admin.security.disable">O'chirish</span></button>
+                            <button class="btn btn-secondary" onclick="hideDisable2FA()"><span data-i18n="admin.security.cancel">Bekor qilish</span></button>
+                        </div>
                     </div>
                     <span id="sec2faMsg"></span>
                 </div>
@@ -961,14 +969,27 @@
                 });
         }
 
+        function showDisable2FA() {
+            document.getElementById('disable2faBox').style.display = 'block';
+            document.getElementById('btn2faDisable').style.display = 'none';
+            document.getElementById('disable2faCode').value = '';
+            document.getElementById('disable2faCode').focus();
+        }
+
+        function hideDisable2FA() {
+            document.getElementById('disable2faBox').style.display = 'none';
+            document.getElementById('btn2faDisable').style.display = 'inline-flex';
+        }
+
         function disable2FA() {
-            const code = prompt(t('admin.security.disableConfirm'));
+            const code = document.getElementById('disable2faCode').value;
             if (!code) return;
             const body = new URLSearchParams({code});
             fetch('/admin/api/2fa/disable', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body})
                 .then(r => r.json())
                 .then(d => {
                     if (d.ok) {
+                        hideDisable2FA();
                         document.getElementById('sec2faMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.security.disabled');
                         load2FAStatus();
                     } else {
