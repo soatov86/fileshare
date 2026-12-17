@@ -74,6 +74,42 @@ func rateLimitOK(ip string) bool {
 	return e.count <= cfg.RateLimit
 }
 
+// rateLimitCheck — umumiy rate limiter (turli endpointlar uchun)
+// key: "ip:endpoint" — masalan "192.168.1.1:login"
+// limit: soatiga maksimal so'rovlar soni
+// window: vaqt oynasi (daqiqa)
+func rateLimitCheck(key string, limit int, window time.Duration) bool {
+	rateMu.Lock()
+	defer rateMu.Unlock()
+	now := time.Now()
+	e, ok := rateTable[key]
+	if !ok || now.After(e.reset) {
+		rateTable[key] = &rateEntry{count: 1, reset: now.Add(window)}
+		return true
+	}
+	e.count++
+	return e.count <= limit
+}
+
+// rateLimitMiddleware — IP bo'yicha umumiy rate limiting middleware
+// Har bir IP uchun daqiqada 120 ta so'rovdan ko'p bo'lmasin
+func rateLimitMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ip := clientIP(r)
+		key := ip + ":global"
+		if !rateLimitCheck(key, 120, time.Minute) {
+			http.Error(w, `{"error":"Juda ko'p so'rov — biroz kutib turing"}`, 429)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// loginRateLimit — login uchun alohida rate limit (5 daqiqada 10 ta urinish)
+func loginRateLimit(ip string) bool {
+	return rateLimitCheck(ip+":login", 10, 5*time.Minute)
+}
+
 // ---------- Helpers ----------
 
 func humanSize(bytes int64) string {
@@ -390,7 +426,7 @@ func main() {
 		// HTTPS server
 		server := &http.Server{
 			Addr:         ":" + tlsPort,
-			Handler:      securityMiddleware(logMiddleware(mux)),
+			Handler:      rateLimitMiddleware(securityMiddleware(logMiddleware(mux))),
 			ReadTimeout:  30 * time.Minute,
 			WriteTimeout: 30 * time.Minute,
 		}
@@ -399,7 +435,7 @@ func main() {
 	} else {
 		server := &http.Server{
 			Addr:         ":" + cfg.Port,
-			Handler:      securityMiddleware(logMiddleware(mux)),
+			Handler:      rateLimitMiddleware(securityMiddleware(logMiddleware(mux))),
 			ReadTimeout:  30 * time.Minute,
 			WriteTimeout: 30 * time.Minute,
 		}
@@ -478,6 +514,12 @@ func cleanupExpired() {
 
 func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
+		ip := clientIP(r)
+		if !loginRateLimit(ip) {
+			db.AddAudit(r.FormValue("username"), "login_blocked", "rate limit", ip)
+			tmpl.ExecuteTemplate(w, "login.html", map[string]interface{}{"Error": "Juda ko'p urinish — 5 daqiqadan keyin qayta urinib ko'ring", "RegEnabled": db.GetSetting("registration_enabled") != "0"})
+			return
+		}
 		username := r.FormValue("username")
 		password := r.FormValue("password")
 
