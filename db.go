@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -379,6 +381,21 @@ func randomToken() string {
 	return hex.EncodeToString(b)
 }
 
+// safeExt — fayl kengaytmasini tozalash (path traversal himoyasi).
+// Faqat harf/raqam/-/_/, nuqta bilan boshlanadigan, 10 belgidan uzun bo'lmagan ext.
+func safeExt(filename string) string {
+	ext := filepath.Ext(filename)
+	if len(ext) > 10 || len(ext) < 2 {
+		return ""
+	}
+	for _, c := range ext[1:] {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '+') {
+			return ""
+		}
+	}
+	return ext
+}
+
 func (db *DB) CreateShare(userID int64, password string, expiresAt *time.Time, maxDownloads int) (*ShareRecord, error) {
 	token := randomToken()
 	var passwordHash string
@@ -499,6 +516,39 @@ func (db *DB) DeleteShare(id int64) error {
 	}
 	_, err = db.conn.Exec("DELETE FROM shares WHERE id = ?", id)
 	return err
+}
+
+// CleanupOrphanFiles — DB'da yo'q, diskda bor fayllarni o'chirish
+// (AV bloklangan, copy xato bo'lgan yoki qo'lda o'chirilgan share'lardan qolgan)
+func (db *DB) CleanupOrphanFiles() int {
+	rows, err := db.conn.Query("SELECT storage_name FROM files")
+	if err != nil {
+		return 0
+	}
+	dbFiles := make(map[string]bool)
+	for rows.Next() {
+		var sn string
+		rows.Scan(&sn)
+		dbFiles[sn] = true
+	}
+	rows.Close()
+
+	entries, err := os.ReadDir(cfg.DataDir)
+	if err != nil {
+		return 0
+	}
+	removed := 0
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		if !dbFiles[e.Name()] {
+			if os.Remove(cfg.DataDir + "/" + e.Name()) == nil {
+				removed++
+			}
+		}
+	}
+	return removed
 }
 
 // ---------- Files ----------
@@ -716,19 +766,12 @@ func (db *DB) DeleteExpired() int {
 // ---------- Backup ----------
 
 func (db *DB) Backup(dbPath string) error {
-	// SQLite backup — oddiy nusxa
-	src, err := os.Open(dbPath)
-	if err != nil {
-		return err
-	}
-	defer src.Close()
+	// SQLite'ning proper backup API'si — yozish paytida ham izchil nusxa
 	backupPath := dbPath + ".bak"
-	dst, err := os.Create(backupPath)
-	if err != nil {
-		return err
-	}
-	defer dst.Close()
-	_, err = dst.ReadFrom(src)
+	// Eski nusxani olib tashlash (VACUUM INTO mavjud fayl ustiga yozmaydi)
+	os.Remove(backupPath)
+	// VACUUM INTO — atomik, izchil nusxa (WAL rejimida ham to'g'ri)
+	_, err := db.conn.Exec("VACUUM INTO ?", backupPath)
 	return err
 }
 
@@ -763,6 +806,74 @@ func (db *DB) GetAuditLogs(limit int) ([]map[string]interface{}, error) {
 		})
 	}
 	return logs, nil
+}
+
+// GetAuditLogsFiltered — filtr + sahifalash bilan audit yozuvlari
+func (db *DB) GetAuditLogsFiltered(filter map[string]string, limit, offset int) ([]map[string]interface{}, int, error) {
+	where := []string{"1=1"}
+	args := []interface{}{}
+	if u := filter["user"]; u != "" {
+		where = append(where, "username LIKE ?")
+		args = append(args, "%"+u+"%")
+	}
+	if a := filter["action"]; a != "" {
+		where = append(where, "action = ?")
+		args = append(args, a)
+	}
+	if d := filter["date"]; d != "" {
+		where = append(where, "date(created_at) = ?")
+		args = append(args, d)
+	}
+	if ip := filter["ip"]; ip != "" {
+		where = append(where, "ip LIKE ?")
+		args = append(args, "%"+ip+"%")
+	}
+	w := strings.Join(where, " AND ")
+
+	var total int
+	db.conn.QueryRow("SELECT COUNT(*) FROM audit_logs WHERE "+w, args...).Scan(&total)
+
+	rows, err := db.conn.Query("SELECT id, username, action, detail, ip, created_at FROM audit_logs WHERE "+w+" ORDER BY id DESC LIMIT ? OFFSET ?", append(args, limit, offset)...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	var logs []map[string]interface{}
+	for rows.Next() {
+		var id int64
+		var user, action, detail, ip, createdAt string
+		rows.Scan(&id, &user, &action, &detail, &ip, &createdAt)
+		logs = append(logs, map[string]interface{}{
+			"id": id, "user_name": user, "action": action, "details": detail, "ip": ip, "created_at": createdAt,
+		})
+	}
+	return logs, total, nil
+}
+
+// GetAuditActions — mavjud unikal amallar (filtr uchun)
+func (db *DB) GetAuditActions() ([]string, error) {
+	rows, err := db.conn.Query("SELECT DISTINCT action FROM audit_logs ORDER BY action")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var actions []string
+	for rows.Next() {
+		var a string
+		rows.Scan(&a)
+		actions = append(actions, a)
+	}
+	return actions, nil
+}
+
+// RotateAuditLogs — eski yozuvlarni o'chirish (kun bo'yicha)
+func (db *DB) RotateAuditLogs(days int) (int64, error) {
+	res, err := db.conn.Exec("DELETE FROM audit_logs WHERE created_at < datetime('now', ?)", fmt.Sprintf("-%d days", days))
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
 }
 
 // GetSharesExpiringSoon — yaqin vaqtda tugaydigan havolalar

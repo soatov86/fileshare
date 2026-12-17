@@ -152,7 +152,7 @@ func checkExpiringShares() {
 
 	baseURL := cfg.BaseURL
 	if baseURL == "" {
-		baseURL = "http://" + getHost()
+		baseURL = "https://" + getHost()
 	}
 
 	// 24-48 soat ichida tugayotgan havolalar
@@ -199,8 +199,16 @@ func checkExpiringShares() {
 }
 
 func getHost() string {
-	// BASE_URL env yoki localhost
-	return "localhost:8080"
+	// BASE_URL env berilmagan bo'lsa — serverning tashqi manzili
+	// (TLS_PORT=8443 bilan HTTPS ishlaydi, shuning uchun https sxema)
+	if h := getEnv("BASE_URL", ""); h != "" {
+		return strings.TrimPrefix(strings.TrimPrefix(h, "https://"), "http://")
+	}
+	port := getEnv("TLS_PORT", "")
+	if port == "" {
+		port = getEnv("PORT", "8080")
+	}
+	return "192.168.31.131:" + port
 }
 
 // ---------- Telegram webhook handler (ixtiyoriy) ----------
@@ -307,12 +315,14 @@ func handleTelegramAdmin(w http.ResponseWriter, r *http.Request) {
 		if v := r.FormValue("lang"); v != "" {
 			db.SetSetting("tg_lang", v)
 		}
+		db.AddAudit("admin", "telegram_update", fmt.Sprintf("enabled=%s", r.FormValue("enabled")), clientIP(r))
 		jsonOut(w, map[string]bool{"ok": true})
 	case r.Method == "POST" && rest == "test":
 		if err := notifyTest(); err != nil {
 			jsonErrI18n(w, r, 400, "json_error")
 			return
 		}
+		db.AddAudit("admin", "telegram_test", "", clientIP(r))
 		jsonOut(w, map[string]bool{"ok": true})
 	default:
 		jsonErrI18n(w, r, 404, "not_found_generic")

@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/static/style.css?v=18">
     <link rel="stylesheet" href="/static/light.css?v=2">
     <script src="/static/theme.js?v=3"></script>
-    <script src="/static/i18n.js?v=17"></script>
+    <script src="/static/i18n.js?v=18"></script>
 </head>
 <body>
     <div class="container container-wide">
@@ -176,6 +176,15 @@
             <!-- Audit -->
             <div class="files-section glass-card tab-content" id="tab-audit" style="display:none;">
                 <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> <span data-i18n="admin.audit.title">Audit log</span></h2>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">
+                    <input type="text" id="auditFilterUser" class="search-input" style="max-width:160px;" placeholder="Foydalanuvchi..." data-i18n-placeholder="admin.audit.f.user" onkeydown="if(event.key==='Enter')loadAudit(1)">
+                    <select id="auditFilterAction" class="search-input" style="max-width:200px;" onchange="loadAudit(1)">
+                        <option value="" data-i18n="admin.audit.f.allActions">Barcha amallar</option>
+                    </select>
+                    <input type="date" id="auditFilterDate" class="search-input" style="max-width:150px;" onchange="loadAudit(1)">
+                    <input type="text" id="auditFilterIP" class="search-input" style="max-width:130px;" placeholder="IP..." onkeydown="if(event.key==='Enter')loadAudit(1)">
+                    <button class="btn btn-small btn-secondary" onclick="resetAuditFilters()" data-i18n="admin.audit.f.reset">Tozalash</button>
+                </div>
                 <div class="table-wrapper">
                     <table>
                         <thead>
@@ -184,6 +193,7 @@
                         <tbody id="auditBody"><tr><td colspan="5" data-i18n="dash.loading">Yuklanmoqda...</td></tr></tbody>
                     </table>
                 </div>
+                <div id="auditPager" style="display:flex;justify-content:center;align-items:center;margin-top:12px;"></div>
             </div>
 
             <!-- Xavfsizlik -->
@@ -415,6 +425,7 @@
             if (btn) btn.classList.add('active');
             try { localStorage.setItem('adminTab', name); } catch(e) {}
             if (name === 'overview') setTimeout(loadDaily, 50);
+            if (name === 'audit') loadAuditActions();
         }
 
         // Sahifa yukilganda oxirgi tabni tiklash
@@ -807,11 +818,40 @@
             });
         }
 
-        function loadAudit() {
-            fetch('/admin/api/audit').then(r => r.json()).then(logs => {
+        let auditPage = 1;
+        let auditActionsLoaded = false;
+
+        function loadAuditActions() {
+            if (auditActionsLoaded) return;
+            auditActionsLoaded = true;
+            fetch('/admin/api/audit-actions').then(r => r.json()).then(actions => {
+                const sel = document.getElementById('auditFilterAction');
+                (actions || []).forEach(a => {
+                    const opt = document.createElement('option');
+                    opt.value = a;
+                    opt.textContent = formatAuditAction(a);
+                    sel.appendChild(opt);
+                });
+            });
+        }
+
+        function loadAudit(page) {
+            if (page) auditPage = page;
+            const user = (document.getElementById('auditFilterUser').value || '').trim();
+            const action = document.getElementById('auditFilterAction').value;
+            const date = (document.getElementById('auditFilterDate').value || '').trim();
+            const ip = (document.getElementById('auditFilterIP').value || '').trim();
+            const params = new URLSearchParams({page: auditPage, limit: 50});
+            if (user) params.set('user', user);
+            if (action) params.set('action', action);
+            if (date) params.set('date', date);
+            if (ip) params.set('ip', ip);
+            fetch('/admin/api/audit?' + params.toString()).then(r => r.json()).then(data => {
                 const tbody = document.getElementById('auditBody');
-                if (!logs || logs.length === 0) {
+                const logs = data.logs || [];
+                if (logs.length === 0) {
                     tbody.innerHTML = `<tr><td colspan="5">${t('admin.audit.none')}</td></tr>`;
+                    document.getElementById('auditPager').innerHTML = '';
                     return;
                 }
                 tbody.innerHTML = logs.map(l => `
@@ -822,7 +862,24 @@
                         <td>${l.details || l.detail || '—'}</td>
                         <td>${l.ip || '—'}</td>
                     </tr>`).join('');
+                // Pager
+                const pager = document.getElementById('auditPager');
+                const pages = data.pages || 1;
+                if (pages <= 1) { pager.innerHTML = ''; return; }
+                let html = `<button class="btn btn-small btn-secondary" onclick="loadAudit(${auditPage - 1})" ${auditPage <= 1 ? 'disabled' : ''}>‹</button>`;
+                html += `<span style="margin:0 10px;font-size:0.85rem;color:var(--text-muted);">${auditPage} / ${pages} (${data.total})</span>`;
+                html += `<button class="btn btn-small btn-secondary" onclick="loadAudit(${auditPage + 1})" ${auditPage >= pages ? 'disabled' : ''}>›</button>`;
+                pager.innerHTML = html;
             });
+        }
+
+        function resetAuditFilters() {
+            document.getElementById('auditFilterUser').value = '';
+            document.getElementById('auditFilterAction').value = '';
+            document.getElementById('auditFilterDate').value = '';
+            document.getElementById('auditFilterIP').value = '';
+            auditPage = 1;
+            loadAudit();
         }
 
         function formatAuditAction(action) {

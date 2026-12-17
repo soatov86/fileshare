@@ -5,6 +5,7 @@ import (
 	"bytes"
 	crypto_rand "crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -216,6 +218,7 @@ var errMessages = map[string][3]string{
 	"json_error":       {"JSON xato", "Ошибка JSON", "JSON error"},
 	"login_wrong":      {"Login yoki parol noto'g'ri", "Неверный логин или пароль", "Wrong username or password"},
 	"reg_short":        {"Login ≥3, parol ≥4 belgi", "Логин ≥3, пароль ≥4 символа", "Username ≥3, password ≥4 chars"},
+	"reg_invalid_username": {"Login faqat harf, raqam, . _ - bo'lishi mumkin", "Логин может содержать только буквы, цифры, . _ -", "Username may contain only letters, digits, . _ -"},
 	"reg_taken":        {"Bu login band", "Этот логин занят", "This username is taken"},
 	"reg_disabled":     {"Ro'yxatdan o'tish vaqtincha o'chirilgan", "Регистрация временно отключена", "Registration is temporarily disabled"},
 	"av_blocked":       {"Fayl(x)lar virusli deb topildi — yuklash bloklandi", "Файл(ы) определены как вирусные — загрузка заблокирована", "File(s) detected as malicious — upload blocked"},
@@ -258,22 +261,14 @@ func getSessionUser(r *http.Request) *UserRecord {
 	if err != nil {
 		return nil
 	}
-	// Cookie value = sessiya tokeni (random). DB'da tekshiriladi.
-	// Eski cookie'lar (username) uchun — fallback: username bo'lsa ham ishlaydi
-	// (migratsiya davri: eski login qilganlar qayta kirmasligi uchun)
-	u, err := db.GetUserByUsername(cookie.Value)
-	if err == nil {
-		// Bu username bo'lsa — eski usul, lekin xavfsiz: token tekshirilmaydi
-		// Yangi loginlardan keyin bu ishlamaydi
-		db.TouchSessionByUsername(cookie.Value)
-		return u
-	}
-	// Token bo'lsa — DB'dan user topish
+	// Xavfsiz: cookie qiymati FAQAT DB'dagi sessiya tokeni bo'lishi mumkin.
+	// (Eski «username = token» fallback'i olib tashlandi — u orqali
+	// session_token: admin cookie qo'yib admin bo'lib kirish mumkin edi)
 	username, ok := db.GetSessionUser(cookie.Value)
 	if !ok {
 		return nil
 	}
-	u, err = db.GetUser(username)
+	u, err := db.GetUser(username)
 	if err != nil {
 		return nil
 	}
@@ -398,6 +393,7 @@ func main() {
 	mux.HandleFunc("/admin/api/top", handleAdminTop)
 	mux.HandleFunc("/admin/api/types", handleAdminTypes)
 	mux.HandleFunc("/admin/api/audit", handleAdminAudit)
+	mux.HandleFunc("/admin/api/audit-actions", handleAdminAuditActions)
 	mux.HandleFunc("/admin/api/search", handleAdminSearch)
 	mux.HandleFunc("/admin/api/ips", handleAdminIPs)
 	mux.HandleFunc("/admin/api/ip/", handleAdminIPAction)
@@ -436,7 +432,7 @@ func main() {
 		// HTTPS server
 		server := &http.Server{
 			Addr:         ":" + tlsPort,
-			Handler:      rateLimitMiddleware(securityMiddleware(logMiddleware(mux))),
+			Handler:      rateLimitMiddleware(csrfMiddleware(securityMiddleware(logMiddleware(mux)))),
 			ReadTimeout:  30 * time.Minute,
 			WriteTimeout: 30 * time.Minute,
 		}
@@ -445,7 +441,7 @@ func main() {
 	} else {
 		server := &http.Server{
 			Addr:         ":" + cfg.Port,
-			Handler:      rateLimitMiddleware(securityMiddleware(logMiddleware(mux))),
+			Handler:      rateLimitMiddleware(csrfMiddleware(securityMiddleware(logMiddleware(mux)))),
 			ReadTimeout:  30 * time.Minute,
 			WriteTimeout: 30 * time.Minute,
 		}
@@ -495,6 +491,62 @@ func securityMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// csrfMiddleware — state-changing so'rovlarda Origin/Referer tekshiruvi.
+// Cookie asosidagi sessiyada CSRF himoyasi: begona saytning formasi
+// foydalanuvchi nomidan POST/DELETE yubora olmasligi kerak.
+func csrfMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch:
+			origin := r.Header.Get("Origin")
+			if origin == "" {
+				// Origin yo'q — Referer'ga tayanamiz (brauzerlar Origin yubormasa ham)
+				origin = r.Header.Get("Referer")
+				if i := strings.Index(origin, "//"); i >= 0 {
+					rest := origin[i+2:]
+					if j := strings.Index(rest, "/"); j >= 0 {
+						origin = rest[:j]
+					} else {
+						origin = rest
+					}
+				} else {
+					origin = ""
+				}
+			} else {
+				// Origin: "https://host:port" → "host:port"
+				if i := strings.Index(origin, "://"); i >= 0 {
+					rest := origin[i+3:]
+					if j := strings.Index(rest, "/"); j >= 0 {
+						origin = rest[:j]
+					} else {
+						origin = rest
+					}
+				}
+			}
+			if origin != "" {
+				// Ruxsat etilgan hostlar: r.Host + X-Forwarded-Host + CSRF_HOSTS env
+				allowed := map[string]bool{r.Host: true}
+				if fh := r.Header.Get("X-Forwarded-Host"); fh != "" {
+					allowed[fh] = true
+				}
+				if extra := getEnv("CSRF_HOSTS", ""); extra != "" {
+					for _, h := range strings.Split(extra, ",") {
+						if h = strings.TrimSpace(h); h != "" {
+							allowed[h] = true
+						}
+					}
+				}
+				if !allowed[origin] {
+					http.Error(w, `{"error":"CSRF tekshiruvi rad etildi"}`, http.StatusForbidden)
+					return
+				}
+			}
+			// Origin/Referer umuman yo'q (curl, mobil ilova) — SameSite cookie himoya qiladi
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // cacheControlMiddleware — statik fayllarga Cache-Control sarlavhalari
 func cacheControlMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -517,6 +569,14 @@ func cleanupExpired() {
 			log.Printf("🧹 %d ta muddati tugagan share o'chirildi", n)
 		}
 		db.CleanupOldSessions()
+		// Audit rotatsiyasi — 90 kundan eski yozuvlar
+		if n, err := db.RotateAuditLogs(90); err == nil && n > 0 {
+			log.Printf("🧹 Audit: %d ta eski yozuv o'chirildi (90 kundan eski)", n)
+		}
+		// Orphan fayllar — DB'da yo'q, diskda bor
+		if n := db.CleanupOrphanFiles(); n > 0 {
+			log.Printf("🧹 Disk: %d ta orphan fayl o'chirildi", n)
+		}
 	}
 }
 
@@ -660,6 +720,11 @@ func handleRegisterPage(w http.ResponseWriter, r *http.Request) {
 			tmpl.ExecuteTemplate(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_short")})
 			return
 		}
+		// Username validatsiyasi — faqat harf, raqam, . _ - (XSS/injection himoyasi)
+		if !regexp.MustCompile(`^[a-zA-Z0-9._-]{3,64}$`).MatchString(username) {
+			tmpl.ExecuteTemplate(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_invalid_username")})
+			return
+		}
 		_, err := db.CreateUser(username, password, false)
 		if err != nil {
 			tmpl.ExecuteTemplate(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_taken")})
@@ -762,7 +827,7 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		ext := filepath.Ext(headers.Filename)
+		ext := safeExt(headers.Filename)
 		storageName := randomToken() + ext
 		dstPath := filepath.Join(cfg.DataDir, storageName)
 		dst, err := os.Create(dstPath)
@@ -818,7 +883,11 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 
 	baseURL := cfg.BaseURL
 	if baseURL == "" {
-		baseURL = "http://" + r.Host
+		scheme := "http"
+		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+			scheme = "https"
+		}
+		baseURL = scheme + "://" + r.Host
 	}
 
 	expiryStr := "Hech qachon"
@@ -892,7 +961,7 @@ func handleVerifyPassword(w http.ResponseWriter, r *http.Request) {
 		jsonErrI18n(w, r, 401, "wrong_password")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "verified_" + token, Value: "yes", Path: "/", MaxAge: 3600})
+	http.SetCookie(w, &http.Cookie{Name: "verified_" + token, Value: "yes", Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 3600})
 	jsonOut(w, map[string]bool{"ok": true})
 }
 
@@ -952,6 +1021,7 @@ func handleDownload(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, filepath.Join(cfg.DataDir, f.StorageName))
 		db.IncrementShareDownloads(share.ID)
 		db.LogDownload(share.ID, f.ID, clientIP(r), r.UserAgent())
+		db.AddAudit(shareOwnerName(share.UserID), "download", fmt.Sprintf("file=%s share_id=%d", f.OriginalName, share.ID), clientIP(r))
 		return
 	}
 
@@ -963,6 +1033,19 @@ func handleDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	db.IncrementShareDownloads(share.ID)
 	db.LogDownload(share.ID, 0, clientIP(r), r.UserAgent())
+	db.AddAudit(shareOwnerName(share.UserID), "download", fmt.Sprintf("zip files=%d share_id=%d", len(files), share.ID), clientIP(r))
+}
+
+// shareOwnerName — share egasining username'i (audit uchun)
+func shareOwnerName(userID int64) string {
+	if userID <= 0 {
+		return "anon"
+	}
+	var u UserRecord
+	if err := db.conn.QueryRow("SELECT username FROM users WHERE id = ?", userID).Scan(&u.Username); err == nil {
+		return u.Username
+	}
+	return "anon"
 }
 
 func handlePreview(w http.ResponseWriter, r *http.Request) {
@@ -1084,11 +1167,13 @@ func handleFolders(w http.ResponseWriter, r *http.Request) {
 			jsonErrI18n(w, r, 500, "share_create_err")
 			return
 		}
+		db.AddAudit(u.Username, "folder_create", fmt.Sprintf("folder_id=%d name=%s", id, name), clientIP(r))
 		jsonOut(w, map[string]interface{}{"id": id})
 	case "DELETE":
 		id, _ := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/folders/"), 10, 64)
 		if id > 0 {
 			db.DeleteFolder(id)
+			db.AddAudit(u.Username, "folder_delete", fmt.Sprintf("folder_id=%d", id), clientIP(r))
 		}
 		jsonOut(w, map[string]bool{"ok": true})
 	default:
@@ -1449,12 +1534,16 @@ func handleAdminExportCSV(w http.ResponseWriter, r *http.Request) {
 	shares, _ := db.GetAllShares()
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", "attachment; filename=fileshare-report.csv")
+	// UTF-8 BOM — Excel'da kirill/o'zbek matni to'g'ri ko'rinadi
+	fmt.Fprint(w, "\xef\xbb\xbf")
 	fmt.Fprintln(w, "Token,Foydalanuvchi,Fayllar,Hajm,Muddat,Yuklab olishlar,Holat")
 	for _, s := range shares {
 		files, _ := db.GetFilesByShare(s.ID)
 		var size int64
+		var names []string
 		for _, f := range files {
 			size += f.Size
+			names = append(names, f.OriginalName)
 		}
 		expiry := "Hech qachon"
 		if s.ExpiresAt != nil {
@@ -1468,10 +1557,23 @@ func handleAdminExportCSV(w http.ResponseWriter, r *http.Request) {
 		}
 		user := "Anonim"
 		if s.UserID > 0 {
-			user = fmt.Sprintf("%d", s.UserID)
+			user = shareOwnerName(s.UserID)
 		}
-		fmt.Fprintf(w, "%s,%s,%d,%d,%s,%d,%s\n", s.Token, user, len(files), size, expiry, s.DownloadCount, status)
+		fmt.Fprintf(w, "%s,%s,%s,%d,%s,%d,%s\n", csvField(s.Token), csvField(user), csvField(strings.Join(names, "; ")), size, csvField(expiry), s.DownloadCount, csvField(status))
 	}
+}
+
+// csvField — CSV maydonini xavfsizlashtirish (injection + typosiz)
+func csvField(s string) string {
+	// Excel formula injection himoyasi: =, +, -, @ bilan boshlansa — apostrof
+	if len(s) > 0 && (s[0] == '=' || s[0] == '+' || s[0] == '-' || s[0] == '@') {
+		s = "'" + s
+	}
+	s = strings.ReplaceAll(s, "\"", "\"\"")
+	if strings.ContainsAny(s, ",\"\n\r") {
+		return "\"" + s + "\""
+	}
+	return s
 }
 
 // handleAdminReport — PDF uchun print-staylli hisobot sahifasi
@@ -1721,12 +1823,40 @@ func handleAdminTypes(w http.ResponseWriter, r *http.Request) {
 	jsonOut(w, result)
 }
 
-// handleAdminAudit — audit loglar
+// handleAdminAuditActions — audit'dagi unikal amallar ro'yxati (filtr uchun)
+func handleAdminAuditActions(w http.ResponseWriter, r *http.Request) {
+	if requireAdmin(w, r) == nil {
+		return
+	}
+	actions, _ := db.GetAuditActions()
+	if actions == nil {
+		actions = []string{}
+	}
+	jsonOut(w, actions)
+}
+
+// handleAdminAudit — audit loglar (filtr + sahifalash)
 func handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 	if requireAdmin(w, r) == nil {
 		return
 	}
-	logs, err := db.GetAuditLogs(100)
+	q := r.URL.Query()
+	limit := 50
+	if v, err := strconv.Atoi(q.Get("limit")); err == nil && v > 0 && v <= 200 {
+		limit = v
+	}
+	page := 1
+	if v, err := strconv.Atoi(q.Get("page")); err == nil && v > 0 {
+		page = v
+	}
+	offset := (page - 1) * limit
+	filter := map[string]string{
+		"user":   q.Get("user"),
+		"action": q.Get("action"),
+		"date":   q.Get("date"),
+		"ip":     q.Get("ip"),
+	}
+	logs, total, err := db.GetAuditLogsFiltered(filter, limit, offset)
 	if err != nil {
 		jsonErrI18n(w, r, 500, "db_error")
 		return
@@ -1734,7 +1864,10 @@ func handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 	if logs == nil {
 		logs = []map[string]interface{}{}
 	}
-	jsonOut(w, logs)
+	jsonOut(w, map[string]interface{}{
+		"logs": logs, "total": total, "page": page, "limit": limit,
+		"pages": (total + limit - 1) / limit,
+	})
 }
 
 // handleAdminSearch — fayl qidiruv
@@ -1963,6 +2096,29 @@ func ldapEnabled() bool {
 	return db.GetSetting("ldap_enabled") == "1"
 }
 
+// ldapTLSConfig — LDAPS uchun TLS konfiguratsiyasi.
+// LDAP_LDAP_CA env yoki ldap_ca fayli bo'lsa — sertifikat tekshiriladi;
+// aks holda tizim root sertifikatlaridan foydalaniladi (InsecureSkipVerify EMAS).
+func ldapTLSConfig() *tls.Config {
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	caFile := getEnv("LDAP_CA_FILE", "")
+	if caFile == "" {
+		if _, err := os.Stat("ldap_ca.pem"); err == nil {
+			caFile = "ldap_ca.pem"
+		}
+	}
+	if caFile != "" {
+		pem, err := os.ReadFile(caFile)
+		if err == nil {
+			pool := x509.NewCertPool()
+			if pool.AppendCertsFromPEM(pem) {
+				cfg.RootCAs = pool
+			}
+		}
+	}
+	return cfg
+}
+
 func ldapBind(url, bindDN, bindPassword string) (string, error) {
 	// LDAP URL: ldap://host:389 or ldaps://host:636
 	// Use LDAP simple bind via HTTP-like approach: we use net/ldap is not in stdlib.
@@ -1992,7 +2148,7 @@ func ldapSimpleBind(url, dn, password string) (string, error) {
 	var conn net.Conn
 	var err error
 	if useTLS {
-		conn, err = tls.Dial("tcp", host, &tls.Config{InsecureSkipVerify: true})
+		conn, err = tls.Dial("tcp", host, ldapTLSConfig())
 	} else {
 		conn, err = net.Dial("tcp", host)
 	}
@@ -2117,7 +2273,7 @@ func ldapSearch(url, bindDN, bindPassword, searchBase, filter string, attributes
 	var conn net.Conn
 	var err error
 	if useTLS {
-		conn, err = tls.Dial("tcp", host, &tls.Config{InsecureSkipVerify: true})
+		conn, err = tls.Dial("tcp", host, ldapTLSConfig())
 	} else {
 		conn, err = net.Dial("tcp", host)
 	}
