@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faylni yuklab olish — FileShare</title>
+    <link rel="stylesheet" href="/static/style.css?v=11">
+    <link rel="stylesheet" href="/static/light.css?v=2">
+    <script src="/static/theme.js?v=3"></script>
+    <script src="/static/i18n.js?v=11"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> <span data-i18n="dl.title">Faylni yuklab olish</span></h1>
+        </header>
+
+        <main>
+            <div class="download-card glass-card">
+                <div class="file-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+                <h2 id="fileName">{{.Name}}</h2>
+                <p class="file-meta">
+                    <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> {{.Size}}</span>
+                    {{if .Expires}}
+                    <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> <span data-i18n="dl.expiry">Muddat:</span> {{.Expires}}</span>
+                    {{end}}
+                </p>
+
+                {{if .HasPassword}}
+                <div class="password-form" id="passwordForm">
+                    <p><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="dl.passwordProtected">Bu fayl parol bilan himoyalangan</span></p>
+                    <input type="password" id="passwordInput" placeholder="Parolni kiriting" data-i18n-placeholder="dl.enterPassword">
+                    <button class="btn btn-primary" onclick="verifyPassword()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="dl.check">Tekshirish</span>
+                    </button>
+                    <p class="error" id="passwordError" style="display:none;" data-i18n="dl.wrongPassword">Parol noto'g'ri</p>
+                </div>
+                {{else}}
+                <a href="/d/{{.Token}}" class="btn btn-success btn-large" id="downloadBtn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> <span data-i18n="dl.download">Yuklab olish</span>
+                </a>
+                {{end}}
+            </div>
+        </main>
+
+        <footer>
+            <p data-i18n="footer.text">FileShare — ichki tarmoq uchun fayl almashinuv tizimi</p>
+            <a href="/" data-i18n="nav.home">Bosh sahifa</a>
+        </footer>
+    </div>
+
+    <script>
+        const token = "{{.Token}}";
+
+        function verifyPassword() {
+            const password = document.getElementById('passwordInput').value;
+            
+            fetch('/api/verify', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: `token=${encodeURIComponent(token)}&password=${encodeURIComponent(password)}`
+            })
+            .then(r => {
+                if (r.ok) {
+                    document.getElementById('passwordForm').style.display = 'none';
+                    const btn = document.createElement('a');
+                    btn.href = `/d/${token}`;
+                    btn.className = 'btn btn-success btn-large';
+                    btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> ' + t('dl.download');
+                    btn.id = 'downloadBtn';
+                    document.querySelector('.download-card').appendChild(btn);
+                } else {
+                    document.getElementById('passwordError').style.display = 'block';
+                }
+            })
+            .catch(() => {
+                document.getElementById('passwordError').style.display = 'block';
+                document.getElementById('passwordError').textContent = t('dl.errorOccurred');
+            });
+        }
+
+        document.getElementById('passwordInput')?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') verifyPassword();
+        });
+    </script>
+</body>
+</html>

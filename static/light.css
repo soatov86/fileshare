@@ -1,0 +1,167 @@
+/* ===== Yorug' tema (light) ===== */
+[data-theme="light"] {
+    --glass-bg: rgba(255, 255, 255, 0.65);
+    --glass-border: rgba(100, 116, 139, 0.2);
+    --glass-shadow: 0 8px 32px rgba(100, 116, 139, 0.15);
+    --accent: #7c3aed;
+    --accent-light: #6d28d9;
+    --accent-glow: rgba(124, 58, 237, 0.25);
+    --success: #059669;
+    --success-glow: rgba(5, 150, 105, 0.25);
+    --danger: #dc2626;
+    --text: #1e293b;
+    --text-muted: #64748b;
+}
+
+[data-theme="light"] body {
+    background: linear-gradient(135deg, #e0e7ff 0%, #f3e8ff 50%, #e0f2fe 100%);
+    background-attachment: fixed;
+}
+
+[data-theme="light"] body::before {
+    background: #a78bfa;
+    opacity: 0.25;
+}
+
+[data-theme="light"] body::after {
+    background: #60a5fa;
+    opacity: 0.2;
+}
+
+[data-theme="light"] header h1 {
+    background: linear-gradient(135deg, #1e293b 0%, #7c3aed 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+[data-theme="light"] .btn-secondary {
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(100, 116, 139, 0.25);
+    color: #1e293b;
+}
+
+[data-theme="light"] .btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="light"] .option-group input[type="password"],
+[data-theme="light"] .option-group input[type="number"],
+[data-theme="light"] .option-group select,
+[data-theme="light"] .form-group input,
+[data-theme="light"] .password-form input,
+[data-theme="light"] .search-input,
+[data-theme="light"] .link-box input {
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(100, 116, 139, 0.25);
+    color: #1e293b;
+}
+
+[data-theme="light"] .option-group input::placeholder,
+[data-theme="light"] .form-group input::placeholder,
+[data-theme="light"] .search-input::placeholder {
+    color: #94a3b8;
+}
+
+[data-theme="light"] th {
+    background: rgba(100, 116, 139, 0.08);
+    color: #64748b;
+}
+
+[data-theme="light"] tr:hover {
+    background: rgba(124, 58, 237, 0.05);
+}
+
+[data-theme="light"] .result-card,
+[data-theme="light"] .file-item,
+[data-theme="light"] .analytics-box,
+[data-theme="light"] .status-item {
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(100, 116, 139, 0.15);
+}
+
+[data-theme="light"] .progress-bar {
+    background: rgba(100, 116, 139, 0.15);
+}
+
+[data-theme="light"] .error-box {
+    background: rgba(220, 38, 38, 0.1);
+    border: 1px solid rgba(220, 38, 38, 0.25);
+    color: #b91c1c;
+}
+
+[data-theme="light"] .nav-link {
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(100, 116, 139, 0.2);
+    color: #475569;
+}
+
+[data-theme="light"] .nav-link:hover {
+    color: #1e293b;
+}
+
+[data-theme="light"] .tab {
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(100, 116, 139, 0.2);
+    color: #64748b;
+}
+
+[data-theme="light"] .tab:hover {
+    color: #1e293b;
+}
+
+[data-theme="light"] .tab.active {
+    background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+    color: white;
+    border-color: transparent;
+}
+
+[data-theme="light"] footer {
+    color: #64748b;
+}
+
+[data-theme="light"] footer a {
+    color: #6d28d9;
+}
+
+[data-theme="light"] ::-webkit-scrollbar-track {
+    background: rgba(100, 116, 139, 0.1);
+}
+
+[data-theme="light"] ::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.3);
+}
+
+/* ===== Tema tugmasi ===== */
+.theme-toggle {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 100;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    box-shadow: var(--glass-shadow);
+    color: var(--text);
+    padding: 0;
+}
+
+.theme-toggle svg {
+    width: 18px;
+    height: 18px;
+}
+
+.theme-toggle:hover {
+    transform: scale(1.1);
+    border-color: var(--accent);
+    box-shadow: var(--glass-shadow), 0 0 20px var(--accent-glow);
+}

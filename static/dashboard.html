@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panelim — FileShare</title>
+    <link rel="stylesheet" href="/static/style.css?v=15">
+    <link rel="stylesheet" href="/static/light.css?v=2">
+    <script src="/static/theme.js?v=3"></script>
+    <script src="/static/i18n.js?v=15"></script>
+</head>
+<body>
+    <div class="container container-wide">
+        <main>
+            <div class="tabs dash-tabs">
+                <h1 class="tabs-title"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> <span data-i18n="dash.title">Panelim</span></h1>
+                <span class="tabs-spacer"></span>
+                {{if .User.IsAdmin}}<a href="/admin" class="tab tab-nav"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> <span data-i18n="nav.admin">Admin panel</span></a>{{end}}
+                <a href="/" class="tab tab-nav"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> <span data-i18n="nav.upload">Yuklash</span></a>
+                <a href="/logout" class="tab tab-nav"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> <span data-i18n="nav.logout">Chiqish</span> ({{.User.Username}})</a>
+            </div>
+
+        <main>
+            <div class="files-section glass-card" style="margin-bottom:24px;">
+                <div class="section-head">
+                    <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> <span data-i18n="dash.myFolders">Kataloglarim</span></h2>
+                    <div class="folder-create" style="margin:0;">
+                        <input type="text" id="newFolderNameDash" placeholder="Yangi katalog..." data-i18n-placeholder="ph.newFolder" maxlength="50">
+                        <button class="btn btn-small btn-primary" onclick="createFolderDash()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> <span data-i18n="dash.createFolder">Yaratish</span></button>
+                    </div>
+                </div>
+                <div class="folders-grid" id="foldersGrid">Yuklanmoqda...</div>
+                <div id="folderFiles" style="display:none; margin-top:20px;">
+                    <div class="section-head">
+                        <h3 id="folderFilesTitle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> <span data-i18n="dash.folderFiles">Katalog fayllari</span></h3>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <input type="text" id="newSubFolderName" placeholder="Yangi papka..." data-i18n-placeholder="ph.newSubFolder" maxlength="50" style="padding:8px 12px;border:1px solid var(--glass-border);border-radius:8px;background:rgba(0,0,0,0.2);color:var(--text);font-size:0.85rem;">
+                            <button class="btn btn-small btn-primary" onclick="createSubFolder()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+                            <button class="btn btn-small btn-secondary" onclick="closeFolderFiles()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> <span data-i18n="dash.close">Yopish</span></button>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead><tr><th data-i18n="dash.th.name">Nomi</th><th data-i18n="dash.th.comment">Izoh</th><th data-i18n="dash.th.size">Hajmi</th><th data-i18n="dash.th.link">Havola</th><th data-i18n="dash.th.created">Yaratilgan</th></tr></thead>
+                            <tbody id="folderFilesBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="files-section glass-card">
+                <h2 data-i18n="dash.myShares">Mening havolalarim</h2>
+                <div class="table-wrapper">
+                    <table id="sharesTable">
+                        <thead>
+                            <tr>
+                                <th data-i18n="dash.th.link">Havola</th>
+                                <th data-i18n="dash.th.files">Fayllar</th>
+                                <th data-i18n="dash.th.names">Nomi</th>
+                                <th data-i18n="dash.th.size">Hajm</th>
+                                <th data-i18n="dash.th.expiry">Muddat</th>
+                                <th data-i18n="dash.th.downloads">Yuklab olishlar</th>
+                                <th data-i18n="dash.th.status">Holat</th>
+                                <th data-i18n="dash.th.actions">Amallar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sharesBody">
+                            <tr><td colspan="8" data-i18n="dash.loading">Yuklanmoqda...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p data-i18n="footer.text">FileShare — ichki tarmoq uchun fayl almashinuv tizimi</p>
+        </footer>
+    </div>
+
+    <script src="/static/dashboard.js?v=6"></script>
+</body>
+</html>

@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin panel — FileShare</title>
+    <link rel="stylesheet" href="/static/style.css?v=17">
+    <link rel="stylesheet" href="/static/light.css?v=2">
+    <script src="/static/theme.js?v=3"></script>
+    <script src="/static/i18n.js?v=16"></script>
+</head>
+<body>
+    <div class="container container-wide">
+        <main>
+            <!-- Tabs -->
+            <div class="tabs">
+                <h1 class="tabs-title"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Admin panel</h1>
+                <button class="tab active" onclick="showTab('overview')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> <span data-i18n="admin.tab.overview">Boshqaruv</span></button>
+                <button class="tab" onclick="showTab('shares')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> <span data-i18n="admin.tab.shares">Havolalar</span></button>
+                <button class="tab" onclick="showTab('users')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> <span data-i18n="admin.tab.users">Foydalanuvchilar</span></button>
+                <button class="tab" onclick="showTab('analytics')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> <span data-i18n="admin.tab.analytics">Tahlil</span></button>
+                <button class="tab" onclick="showTab('audit')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> <span data-i18n="admin.tab.audit">Audit</span></button>
+                <button class="tab" onclick="showTab('security')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="admin.tab.security">Xavfsizlik</span></button>
+                <button class="tab" onclick="showTab('telegram')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> <span data-i18n="admin.tab.telegram">Telegram</span></button>
+                <button class="tab" onclick="showTab('ips')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> <span data-i18n="admin.tab.ips">IP</span></button>
+                <button class="tab" onclick="showTab('search')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> <span data-i18n="admin.tab.search">Qidiruv</span></button>
+                <button class="tab" onclick="showTab('settings')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> <span data-i18n="admin.tab.settings">Sozlamalar</span></button>
+                <span class="tabs-spacer"></span>
+                <a href="/dashboard" class="tab tab-nav"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> <span data-i18n="nav.dashboard">Panelim</span></a>
+                <a href="/logout" class="tab tab-nav"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> <span data-i18n="nav.logout">Chiqish</span> ({{.User.Username}})</a>
+            </div>
+
+            <!-- Boshqaruv (statistika + server + grafik) -->
+            <div class="tab-content active" id="tab-overview">
+                <!-- Statistika -->
+                <div class="stats-grid" id="statsGrid">
+                    <div class="stat-card glass-card">
+                        <div class="stat-value" id="statFiles">—</div>
+                        <div class="stat-label" data-i18n="admin.stats.files">Jami fayllar</div>
+                    </div>
+                    <div class="stat-card glass-card">
+                        <div class="stat-value" id="statSize">—</div>
+                        <div class="stat-label" data-i18n="admin.stats.size">Jami hajm</div>
+                    </div>
+                    <div class="stat-card glass-card">
+                        <div class="stat-value" id="statDownloads">—</div>
+                        <div class="stat-label" data-i18n="admin.stats.downloads">Yuklab olishlar</div>
+                    </div>
+                    <div class="stat-card glass-card">
+                        <div class="stat-value" id="statUsers">—</div>
+                        <div class="stat-label" data-i18n="admin.stats.users">Foydalanuvchilar</div>
+                    </div>
+                </div>
+
+                <!-- Server holati -->
+                <div class="files-section glass-card" style="margin-bottom:24px;">
+                    <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> <span data-i18n="admin.server">Server holati</span></h2>
+                    <div class="server-status" id="serverStatus">
+                        <div class="status-item">
+                            <div class="status-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+                            <div class="status-value" id="stUptime">—</div>
+                            <div class="status-label" data-i18n="admin.server.uptime">Uptime</div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+                            <div class="status-value" id="stLoad">—</div>
+                            <div class="status-label" data-i18n="admin.server.load">Load (1m)</div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ec4899" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="10" x2="6" y2="14"/><line x1="10" y1="10" x2="10" y2="14"/><line x1="14" y1="10" x2="14" y2="14"/><line x1="18" y1="10" x2="18" y2="14"/></svg></div>
+                            <div class="status-value" id="stMem">—</div>
+                            <div class="status-label" data-i18n="admin.server.mem">Xotira</div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></div>
+                            <div class="status-value" id="stDisk">—</div>
+                            <div class="status-label" data-i18n="admin.server.disk">Disk</div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg></div>
+                            <div class="status-value" id="stCpu">—</div>
+                            <div class="status-label" data-i18n="admin.server.cpu">CPU yadrolari</div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+                            <div class="status-value" id="stService">—</div>
+                            <div class="status-label" data-i18n="admin.server.service">Servis</div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+                            <div class="status-value" id="stOnline">—</div>
+                            <div class="status-label" data-i18n="admin.server.online">Onlayn (5 daq)</div>
+                        </div>
+                    </div>
+                    <div id="onlineUsers" style="margin-top:12px;font-size:0.8rem;color:var(--text-muted);"></div>
+                </div>
+
+                <!-- Grafik -->
+                <div class="files-section glass-card" style="margin-bottom:24px;">
+                    <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> <span data-i18n="admin.chart30">So'nggi 30 kun</span></h2>
+                    <canvas id="dailyChart" height="220"></canvas>
+                </div>
+            </div>
+
+            <!-- Havolalar -->
+            <div class="files-section glass-card tab-content" id="tab-shares">
+                <div class="section-head">
+                    <h2 data-i18n="admin.shares.title">Havolalar</h2>
+                    <input type="text" id="searchShares" placeholder="Qidirish..." data-i18n-placeholder="admin.shares.search" class="search-input">
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th data-i18n="admin.shares.th.token">Token</th>
+                                <th data-i18n="admin.shares.th.user">Foydalanuvchi</th>
+                                <th data-i18n="admin.shares.th.files">Fayllar</th>
+                                <th data-i18n="admin.shares.th.filename">Fayl nomi</th>
+                                <th data-i18n="admin.shares.th.size">Hajm</th>
+                                <th data-i18n="admin.shares.th.expiry">Muddat</th>
+                                <th data-i18n="admin.shares.th.limit">Yukl./Limit</th>
+                                <th data-i18n="admin.shares.th.status">Holat</th>
+                                <th data-i18n="admin.shares.th.actions">Amallar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sharesBody"><tr><td colspan="9">Yuklanmoqda...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Foydalanuvchilar -->
+            <div class="files-section glass-card tab-content" id="tab-users" style="display:none;">
+                <h2 data-i18n="admin.users.title">Foydalanuvchilar</h2>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr><th data-i18n="admin.users.th.login">Login</th><th data-i18n="admin.users.th.fullName">Ism familiya</th><th data-i18n="admin.users.th.phone">Telefon</th><th data-i18n="admin.users.th.department">Bo'lim</th><th data-i18n="admin.users.th.position">Lavozim</th><th data-i18n="admin.users.th.role">Rol</th><th data-i18n="admin.users.th.created">Yaratilgan</th><th data-i18n="admin.shares.th.actions">Amallar</th></tr>
+                        </thead>
+                        <tbody id="usersBody"><tr><td colspan="8">Yuklanmoqda...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tahlil -->
+            <div class="files-section glass-card tab-content" id="tab-analytics" style="display:none;">
+                <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> <span data-i18n="admin.analytics.title">Tahlil</span></h2>
+                <div class="analytics-grid">
+                    <div class="analytics-box">
+                        <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> <span data-i18n="admin.analytics.top">TOP yuklab olishlar</span></h3>
+                        <div id="topList" data-i18n="dash.loading">Yuklanmoqda...</div>
+                    </div>
+                    <div class="analytics-box">
+                        <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> <span data-i18n="admin.analytics.types">Fayl turlari</span></h3>
+                        <div id="typeList" data-i18n="dash.loading">Yuklanmoqda...</div>
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="exportCSV()" style="margin-top:16px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> <span data-i18n="admin.analytics.exportCSV">Hisobotni CSV yuklab olish</span></button>
+                <button class="btn btn-secondary" onclick="openReport()" style="margin-top:16px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> <span data-i18n="admin.analytics.pdfReport">PDF hisobot</span></button>
+            </div>
+
+            <!-- Audit -->
+            <div class="files-section glass-card tab-content" id="tab-audit" style="display:none;">
+                <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> <span data-i18n="admin.audit.title">Audit log</span></h2>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr><th data-i18n="admin.audit.th.time">Vaqt</th><th data-i18n="admin.shares.th.user">Foydalanuvchi</th><th data-i18n="admin.audit.th.action">Amal</th><th data-i18n="admin.audit.th.detail">Tafsilot</th><th data-i18n="admin.audit.th.ip">IP</th></tr>
+                        </thead>
+                        <tbody id="auditBody"><tr><td colspan="5">Yuklanmoqda...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Xavfsizlik -->
+            <div class="files-section glass-card tab-content" id="tab-security" style="display:none;">
+                <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="admin.security.title">Xavfsizlik — 2FA</span></h2>
+                <div class="settings-form">
+                    <p data-i18n="admin.security.desc">Google Authenticator yoki boshqa TOTP ilovasi bilan ikki bosqichli kirish:</p>
+                    <div id="qr2faBox" style="display:none;">
+                        <img id="qr2faImg" alt="2FA QR" width="200" height="200">
+                        <p data-i18n="admin.security.scan">Kodni ilovaga skanerlang va pastdagi maydonga kiriting:</p>
+                        <input type="text" id="totpCode" placeholder="6 raqamli kod" data-i18n-placeholder="admin.security.code" inputmode="numeric" style="max-width:200px;">
+                        <button class="btn btn-success" onclick="enable2FA()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> <span data-i18n="admin.security.enable">Yoqish</span></button>
+                    </div>
+                    <div id="qr2faActions">
+                        <button class="btn btn-primary" onclick="setup2FA()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="admin.security.setup">2FA sozlash</span></button>
+                    </div>
+                    <span id="sec2faMsg"></span>
+                </div>
+            </div>
+
+            <!-- Telegram -->
+            <div class="files-section glass-card tab-content" id="tab-telegram" style="display:none;">
+                <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> <span data-i18n="admin.telegram.title">Telegram bot</span></h2>
+                <div class="settings-form">
+                    <p data-i18n="admin.telegram.desc">Yangi yuklashlar va muddat ogohlantirishlari shu chatga keladi.</p>
+                    <div class="form-group">
+                        <label data-i18n="admin.telegram.token">Bot token (@BotFather'dan):</label>
+                        <input type="text" id="tgToken" placeholder="123456:ABC-DEF...">
+                    </div>
+                    <div class="form-group">
+                        <label data-i18n="admin.telegram.chatid">Chat ID (gurux yoki shaxsiy):</label>
+                        <input type="text" id="tgChatID" placeholder="-1001234567890 yoki 123456789" data-i18n-placeholder="ph.chatIdExample">
+                    </div>
+                    <div class="option-group">
+                        <label>
+                            <input type="checkbox" id="tgEnabled">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="admin.telegram.enable">Bildirishnomalarni yoqish</span>
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> <span data-i18n="admin.telegram.lang">Telegram xabarlar tili:</span></label>
+                        <select id="tgLang">
+                            <option value="uz">O'zbekcha</option>
+                            <option value="ru">Русский</option>
+                            <option value="en">English</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" onclick="saveTelegram()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> <span data-i18n="admin.settings.save">Saqlash</span></button>
+                    <button class="btn btn-secondary" onclick="testTelegram()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> <span data-i18n="admin.telegram.test">Test xabar yuborish</span></button>
+                    <span id="tgMsg"></span>
+                    <details style="margin-top:16px; color:var(--text-muted); font-size:0.85rem;">
+                        <summary data-i18n="admin.telegram.howto">Qanday sozlash kerak?</summary>
+                        <ol style="margin-top:8px; padding-left:20px;">
+                            <li data-i18n="admin.telegram.step1">Telegram'da <b>@BotFather</b> ga kiring → /newbot → token oling</li>
+                            <li data-i18n="admin.telegram.step2">Botni kerakli chatga/quruhga qo'shing</li>
+                            <li data-i18n="admin.telegram.step3">Chat ID'ni bilish: <b>@userinfobot</b> ga /start yozing yoki quruhda xabar yuborib <b>getUpdates</b> orqali toping</li>
+                            <li data-i18n="admin.telegram.step4">Yuqoriga kiriting → Saqlash → Test</li>
+                        </ol>
+                    </details>
+                </div>
+            </div>
+
+            <!-- IP Allowlist -->
+            <div class="files-section glass-card tab-content" id="tab-ips" style="display:none;">
+                <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> <span data-i18n="admin.ips.title">IP Allowlist</span></h2>
+                <p style="color:var(--text-muted); margin-bottom:16px;" data-i18n="admin.ips.desc">Ro'yxat bo'sh bo'lsa — hamma IP kiradi. IP qo'shilsa — faqat shu IP'lar admin panelga kira oladi.</p>
+                <div class="settings-form" style="max-width:600px;">
+                    <div class="form-group">
+                        <label data-i18n="admin.ips.new">Yangi IP:</label>
+                        <input type="text" id="newIP" placeholder="192.168.31.50">
+                    </div>
+                    <div class="form-group">
+                        <label data-i18n="admin.ips.comment">Izoh:</label>
+                        <input type="text" id="newIPComment" placeholder="Masalan: Ofis kompyuteri" data-i18n-placeholder="ph.ipCommentExample">
+                    </div>
+                    <button class="btn btn-primary" onclick="addIP()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> <span data-i18n="admin.ips.add">Qo'shish</span></button>
+                    <span id="ipMsg"></span>
+                </div>
+                <div class="table-wrapper" style="margin-top:20px;">
+                    <table>
+                        <thead><tr><th data-i18n="admin.ips.th.ip">IP</th><th data-i18n="admin.ips.th.comment">Izoh</th><th data-i18n="admin.ips.th.added">Qo'shilgan</th><th data-i18n="admin.ips.th.action">Amal</th></tr></thead>
+                        <tbody id="ipsBody"><tr><td colspan="4">Yuklanmoqda...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Fayl qidiruvi -->
+            <div class="files-section glass-card tab-content" id="tab-search" style="display:none;">
+                <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> <span data-i18n="admin.search.title">Fayl qidiruvi</span></h2>
+                <p style="color:var(--text-muted); margin-bottom:16px;" data-i18n="admin.search.desc">Fayl nomi yoki izohi bo'yicha qidiring.</p>
+                <div class="search-bar">
+                    <input type="text" id="fileSearchInput" placeholder="Masalan: hisobot, loyiha, rasm..." data-i18n-placeholder="admin.search.placeholder" class="search-input" style="flex:1;">
+                    <button class="btn btn-primary" onclick="searchFiles()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> <span data-i18n="admin.search.btn">Qidirish</span></button>
+                </div>
+                <div id="searchResults" style="margin-top:20px;"></div>
+            </div>
+
+            <!-- Sozlamalar -->
+            <div class="files-section glass-card tab-content" id="tab-settings" style="display:none;">
+                <h2 data-i18n="admin.settings.title">Sozlamalar</h2>
+
+                <!-- Umumiy -->
+                <div class="settings-section">
+                    <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> <span data-i18n="admin.settings.generalTitle">Umumiy</span></h3>
+                    <div class="settings-grid">
+                        <div class="form-group">
+                            <label data-i18n="admin.settings.diskTotal">Jami disk hajmi (bayt):</label>
+                            <input type="number" id="setMaxTotal" placeholder="53687091200">
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="admin.settings.rateLimit">Rate limit (soatiga yuklash):</label>
+                            <input type="number" id="setRateLimit" placeholder="100">
+                        </div>
+                        <div class="form-group">
+                            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                                <input type="checkbox" id="setRegEnabled" checked style="width:18px;height:18px;cursor:pointer;">
+                                <span data-i18n="admin.settings.regEnabled">Ro'yxatdan o'tish yoqilgan</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                                <input type="checkbox" id="setAvEnabled" style="width:18px;height:18px;cursor:pointer;">
+                                <span data-i18n="admin.settings.avEnabled">Antivirus skaner (ClamAV)</span>
+                            </label>
+                            <div id="avStatusLine" style="font-size:12px;color:#6b7280;margin-top:4px;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LDAP -->
+                <div class="settings-section">
+                    <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> <span data-i18n="admin.settings.ldapTitle">LDAP autentifikatsiya</span></h3>
+                    <div class="settings-grid">
+                        <div class="form-group">
+                            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                                <input type="checkbox" id="setLdapEnabled" style="width:18px;height:18px;cursor:pointer;">
+                                <span data-i18n="admin.settings.ldapEnabled">LDAP yoqilgan</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="admin.settings.ldapUrl">LDAP URL:</label>
+                            <input type="text" id="setLdapUrl" placeholder="ldap://192.168.1.10:389" data-i18n-placeholder="ph.ldapUrl">
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="admin.settings.ldapBase">Base DN:</label>
+                            <input type="text" id="setLdapBase" placeholder="dc=company,dc=local" data-i18n-placeholder="ph.ldapBase">
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="admin.settings.ldapBindDn">Bind DN (service account):</label>
+                            <input type="text" id="setLdapBindDn" placeholder="cn=admin,dc=company,dc=local" data-i18n-placeholder="ph.ldapBindDn">
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="admin.settings.ldapBindPw">Bind parol:</label>
+                            <input type="password" id="setLdapBindPw" placeholder="••••••" data-i18n-placeholder="ph.ldapBindPw">
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="admin.settings.ldapUserDomain">Foydalanuvchi domen (UPN):</label>
+                            <input type="text" id="setLdapUserDomain" placeholder="uzautomotors.com" data-i18n-placeholder="ph.ldapUserDomain">
+                        </div>
+                        <div class="form-group" style="display:flex;align-items:center;gap:12px;">
+                            <button class="btn btn-small btn-primary" onclick="testLdap()" data-i18n="admin.settings.ldapTest">Ulanishni tekshirish</button>
+                            <span id="ldapTestMsg" style="font-size:0.85rem;"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rasm siqish -->
+                <div class="settings-section">
+                    <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> <span data-i18n="admin.settings.imgTitle">Rasm siqish</span></h3>
+                    <div class="settings-grid">
+                        <div class="form-group">
+                            <label data-i18n="admin.settings.imgQuality">Sifat (1-100):</label>
+                            <input type="number" id="setImgQuality" min="1" max="100" placeholder="82">
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="admin.settings.imgMaxDim">Maks. o'lcham (px):</label>
+                            <input type="number" id="setImgMaxDim" min="256" max="7680" step="256" placeholder="2560">
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="admin.settings.imgThreshold">Chegara (KB):</label>
+                            <input type="number" id="setImgThreshold" min="0" max="10240" placeholder="100">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tugmalar -->
+                <div style="display:flex;gap:12px;margin-top:24px;align-items:center;padding-top:20px;border-top:1px solid rgba(139,92,246,0.15);">
+                    <button class="btn btn-primary" onclick="saveSettings()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> <span data-i18n="admin.settings.save">Saqlash</span></button>
+                    <button class="btn btn-secondary" onclick="doBackup()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> <span data-i18n="admin.settings.backup">Backup yaratish</span></button>
+                    <span id="settingsMsg"></span>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p data-i18n="footer.text">FileShare — ichki tarmoq uchun fayl almashinuv tizimi</p>
+        </footer>
+    </div>
+
+    <script>
+        function formatSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function formatExpiry(expiresAt) {
+            const now = new Date();
+            const exp = new Date(expiresAt);
+            const diff = exp - now;
+            if (diff <= 0) return '<span style="color:#ef4444">' + exp.toLocaleString('uz') + '</span>';
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            let timeStr = '';
+            if (days > 0) timeStr += days + 'k ';
+            if (hours > 0) timeStr += hours + 's ';
+            timeStr += minutes + 'm';
+            return '<div>' + exp.toLocaleString('uz') + '</div><div style="font-size:11px;color:#6b7280;margin-top:2px">' + timeStr + '</div>';
+        }
+
+        function showTab(name, evt) {
+            document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + name).style.display = 'block';
+            var btn = (evt && evt.target) ? evt.target.closest('.tab') : document.querySelector('[onclick*="' + name + '"]');
+            if (btn) btn.classList.add('active');
+            try { localStorage.setItem('adminTab', name); } catch(e) {}
+            if (name === 'overview') setTimeout(loadDaily, 50);
+        }
+
+        // Sahifa yukilganda oxirgi tabni tiklash
+        (function() {
+            try {
+                var saved = localStorage.getItem('adminTab');
+                if (saved && document.getElementById('tab-' + saved)) {
+                    showTab(saved);
+                } else {
+                    showTab('overview');
+                }
+            } catch(e) { showTab('overview'); }
+        })();
+
+        function loadStats() {
+            fetch('/admin/api/stats').then(r => r.json()).then(d => {
+                document.getElementById('statFiles').textContent = d.total_files;
+                document.getElementById('statSize').textContent = formatSize(d.total_size);
+                document.getElementById('statDownloads').textContent = d.total_downloads;
+                document.getElementById('statUsers').textContent = d.total_users;
+            });
+        }
+
+        function loadDaily() {
+            fetch('/admin/api/daily?days=30').then(r => r.json()).then(data => {
+                const canvas = document.getElementById('dailyChart');
+                const ctx = canvas.getContext('2d');
+                canvas.width = canvas.offsetWidth;
+                const W = canvas.width, H = 220;
+                ctx.clearRect(0, 0, W, H);
+                if (!data || data.length === 0) {
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillText(t('admin.analytics.noData'), W/2 - 50, H/2);
+                    return;
+                }
+                const max = Math.max(...data.map(d => d.count), 1);
+                const bw = W / data.length;
+                data.forEach((d, i) => {
+                    const h = (d.count / max) * (H - 40);
+                    const x = i * bw, y = H - 20 - h;
+                    const grad = ctx.createLinearGradient(0, y, 0, H - 20);
+                    grad.addColorStop(0, '#a78bfa');
+                    grad.addColorStop(1, '#3b82f6');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(x + 2, y, bw - 4, h);
+                });
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '11px sans-serif';
+                ctx.fillText(data[0].date, 4, H - 4);
+                ctx.fillText(data[data.length-1].date, W - 70, H - 4);
+            });
+        }
+
+        function loadShares() {
+            fetch('/admin/api/shares').then(r => r.json()).then(shares => {
+                const tbody = document.getElementById('sharesBody');
+                const filter = (document.getElementById('searchShares').value || '').toLowerCase();
+                const list = shares.filter(s => !filter || s.token.includes(filter) || (s.expires_at||'').includes(filter));
+                if (list.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="9">${t('admin.shares.none')}</td></tr>`;
+                    return;
+                }
+                tbody.innerHTML = list.map(s => {
+                    let status = '<span class="status-badge status-active"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.shares.active') + '</span>';
+                    if (s.expired) status = '<span class="status-badge status-expired"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> ' + t('admin.shares.expired') + '</span>';
+                    else if (s.limit_hit) status = '<span class="status-badge status-limit"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> ' + t('admin.shares.limitHit') + '</span>';
+                    return `
+                    <tr>
+                        <td>
+                            <div class="link-cell">
+                                <a href="/s/${s.token}" target="_blank" class="token-link" title="${window.location.origin}/s/${s.token}">${window.location.origin}/s/${s.token}</a>
+                                <button class="btn btn-small btn-secondary copy-btn" onclick="copyText('${window.location.origin}/s/${s.token}')" title="${t('share.copyLink')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                            </div>
+                        </td>
+                        <td>${s.username ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ' + s.username : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> ' + t('admin.shares.anon')}</td>
+                        <td>${s.file_count}</td>
+                        <td>${(s.files || []).map(f => `<div title="${f.name}">${f.name}</div>`).join('') || '—'}</td>
+                        <td>${(s.files || []).reduce((a, f) => a + f.size, 0) ? formatSize((s.files || []).reduce((a, f) => a + f.size, 0)) : '—'}</td>
+                        <td>${s.expires_at ? formatExpiry(s.expires_at) : t('admin.shares.never')}</td>
+                        <td>${s.download_count}${s.max_downloads > 0 ? '/' + s.max_downloads : ''}</td>
+                        <td>${status}</td>
+                        <td>
+                            <button class="btn btn-small btn-secondary" onclick="showLogs(${s.id})" title="Loglar" data-i18n-title="admin.logs.title"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></button>
+                            <button class="btn btn-small btn-secondary" onclick="extendShare(${s.id})" title="+7 kun" data-i18n-title="admin.extend7"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>+7</button>
+                            <button class="btn btn-small btn-danger" onclick="deleteShare(${s.id})" title="O'chirish"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+                        </td>
+                    </tr>`;
+                }).join('');
+            });
+        }
+
+        function loadUsers() {
+            fetch('/admin/api/users').then(r => r.json()).then(users => {
+                const tbody = document.getElementById('usersBody');
+                tbody.innerHTML = users.map(u => `
+                    <tr>
+                        <td>${u.username}</td>
+                        <td>${u.full_name || '—'}</td>
+                        <td>${u.phone || '—'}</td>
+                        <td>${u.department || '—'}</td>
+                        <td>${u.position || '—'}</td>
+                        <td>${u.is_admin ? '<span class="role-badge role-admin"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M3 20h18"/></svg> ' + t('admin.users.admin') + '</span>' : '<span class="role-badge role-user"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ' + t('admin.users.user') + '</span>'}</td>
+                        <td>${new Date(u.created_at).toLocaleDateString('uz')}</td>
+                        <td>
+                            <button class="btn btn-small btn-secondary" onclick="revokeSessions(${u.id}, '${u.username}')" title="Barcha qurilmalardan chiqarish" data-i18n-title="admin.users.revokeTitle"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
+                            ${u.is_admin ? '' : `<button class="btn btn-small btn-danger" onclick="deleteUser(${u.id})" title="O'chirish"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>`}
+                        </td>
+                    </tr>`).join('');
+            });
+        }
+
+        function copyText(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                showToast(t('share.copied'), 'success');
+            }).catch(() => {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                ta.remove();
+                showToast(t('share.copied'), 'success');
+            });
+        }
+
+        function showToast(message, type = 'info') {
+            let container = document.getElementById('toastContainer');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'toastContainer';
+                container.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px;';
+                document.body.appendChild(container);
+            }
+            const toast = document.createElement('div');
+            const colors = { info: 'var(--accent)', success: '#10b981', error: '#ef4444', warning: '#f59e0b' };
+            toast.style.cssText = `padding:12px 20px;border-radius:10px;background:var(--card-bg);border:1px solid var(--border);color:var(--text);font-size:0.85rem;box-shadow:0 8px 24px rgba(0,0,0,0.3);animation:successIn 0.3s ease;border-left:4px solid ${colors[type] || colors.info};max-width:320px;`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function revokeSessions(id, username) {
+            if (!confirm(username + t('admin.users.revokeConfirm'))) return;
+            fetch('/admin/api/user/' + id + '/revoke', {method: 'POST'}).then(r => r.json()).then(d => {
+                if (d.ok) {
+                    showToast(username + ': ' + d.revoked + t('admin.users.sessionsRevoked'), 'success');
+                    loadOnline();
+                }
+            });
+        }
+
+        function showLogs(id) {
+            fetch(`/admin/api/logs/${id}`).then(r => r.json()).then(logs => {
+                if (!logs || logs.length === 0) { alert(t('admin.logs.none')); return; }
+                let msg = `${t('admin.logs.title')} (${logs.length}):\n\n`;
+                logs.slice(0, 20).forEach(l => {
+                    msg += `${new Date(l.downloaded_at).toLocaleString('uz')} — ${l.ip} — ${l.user_agent.substring(0, 40)}\n`;
+                });
+                alert(msg);
+            });
+        }
+
+        function extendShare(id) { fetch(`/admin/api/share/${id}/extend/7`, {method:'POST'}).then(() => loadShares()); }
+        function deleteShare(id) { if(confirm(t('admin.common.delete'))) fetch(`/admin/api/share/${id}`, {method:'DELETE'}).then(() => {loadShares(); loadStats();}); }
+        function deleteUser(id) { if(confirm(t('admin.common.delete'))) fetch(`/admin/api/user/${id}`, {method:'DELETE'}).then(() => loadUsers()); }
+
+        function testLdap() {
+            const msg = document.getElementById('ldapTestMsg');
+            msg.textContent = '...';
+            msg.style.color = '';
+            const body = new URLSearchParams({
+                ldap_url: document.getElementById('setLdapUrl').value,
+                ldap_bind_dn: document.getElementById('setLdapBindDn').value,
+                ldap_bind_password: document.getElementById('setLdapBindPw').value
+            });
+            fetch('/admin/api/ldap-test', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body})
+                .then(r => r.json())
+                .then(d => {
+                    if (d.ok) {
+                        msg.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + (d.message || 'OK');
+                        msg.style.color = '#10b981';
+                    } else {
+                        msg.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> ' + (d.error || 'Xato');
+                        msg.style.color = '#ef4444';
+                    }
+                })
+                .catch(e => { msg.textContent = 'Xato: ' + e.message; msg.style.color = '#ef4444'; });
+        }
+
+        function saveSettings() {
+            const body = new URLSearchParams({
+                max_total_size: document.getElementById('setMaxTotal').value,
+                rate_limit: document.getElementById('setRateLimit').value,
+                img_quality: document.getElementById('setImgQuality').value,
+                img_max_dim: document.getElementById('setImgMaxDim').value,
+                img_threshold: document.getElementById('setImgThreshold').value,
+                registration_enabled: document.getElementById('setRegEnabled').checked ? '1' : '0',
+                av_enabled: document.getElementById('setAvEnabled').checked ? '1' : '0',
+                ldap_enabled: document.getElementById('setLdapEnabled').checked ? '1' : '0',
+                ldap_url: document.getElementById('setLdapUrl').value,
+                ldap_base: document.getElementById('setLdapBase').value,
+                ldap_bind_dn: document.getElementById('setLdapBindDn').value,
+                ldap_bind_password: document.getElementById('setLdapBindPw').value,
+                ldap_user_domain: document.getElementById('setLdapUserDomain').value
+            });
+            fetch('/admin/api/settings', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body}).then(() => {
+                document.getElementById('settingsMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.settings.saved');
+            });
+        }
+
+        function doBackup() {
+            fetch('/admin/api/backup', {method:'POST'}).then(r => r.json()).then(d => {
+                document.getElementById('settingsMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + (d.ok || t('admin.settings.backup'));
+            });
+        }
+
+        document.getElementById('searchShares').addEventListener('input', loadShares);
+
+        function loadServerStatus() {
+            fetch('/admin/api/server-status').then(r => r.json()).then(s => {
+                // Uptime
+                const up = s.uptime_seconds || 0;
+                const d = Math.floor(up / 86400), h = Math.floor((up % 86400) / 3600), m = Math.floor((up % 3600) / 60);
+                document.getElementById('stUptime').textContent = (d > 0 ? d + ' ' + t('admin.server.uptime.kun') + ' ' : '') + h + ' ' + t('admin.server.uptime.soat') + ' ' + m + ' ' + t('admin.server.uptime.daq');
+                // Load
+                document.getElementById('stLoad').textContent = (s.load_1m || 0).toFixed(2);
+                // Memory
+                const memUsed = (s.mem_total || 0) - (s.mem_available || 0);
+                document.getElementById('stMem').textContent = formatSize(memUsed) + ' / ' + formatSize(s.mem_total || 0);
+                // Disk
+                document.getElementById('stDisk').textContent = formatSize((s.disk_total||0) - (s.disk_free||0)) + ' / ' + formatSize(s.disk_total || 0);
+                // CPU
+                document.getElementById('stCpu').textContent = s.cpu_count || '—';
+                // Servis
+                document.getElementById('stService').innerHTML = s.service === 'active' ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.server.running') : (s.service || '?');
+            }).catch(() => {});
+        }
+
+        function loadAnalytics() {
+            fetch('/admin/api/top').then(r => r.json()).then(tops => {
+                const el = document.getElementById('topList');
+                if (!tops || tops.length === 0) { el.textContent = t('admin.analytics.noData'); return; }
+                el.innerHTML = tops.map((t, i) => `
+                    <div class="top-item">
+                        <span class="top-rank">${i+1}.</span>
+                        <span class="top-name" title="${t.name}">${t.name}</span>
+                        <span class="top-count">${t.count}</span>
+                    </div>`).join('');
+            });
+            fetch('/admin/api/types').then(r => r.json()).then(types => {
+                const el = document.getElementById('typeList');
+                if (!types || types.length === 0) { el.textContent = t('admin.analytics.noData'); return; }
+                el.innerHTML = types.map(t => `
+                    <div class="top-item">
+                        <span class="top-name">${t.mime}</span>
+                        <span class="top-count">${t.count} — ${formatSize(t.size)}</span>
+                    </div>`).join('');
+            });
+        }
+
+        function loadAudit() {
+            fetch('/admin/api/audit').then(r => r.json()).then(logs => {
+                const tbody = document.getElementById('auditBody');
+                if (!logs || logs.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5">${t('admin.audit.none')}</td></tr>`;
+                    return;
+                }
+                tbody.innerHTML = logs.map(l => `
+                    <tr>
+                        <td>${new Date(l.created_at).toLocaleString('uz')}</td>
+                        <td>${l.user_name || l.username || '—'}</td>
+                        <td><span class="audit-action" title="${l.details || l.detail || ''}">${formatAuditAction(l.action)}</span></td>
+                        <td>${l.details || l.detail || '—'}</td>
+                        <td>${l.ip || '—'}</td>
+                    </tr>`).join('');
+            });
+        }
+
+        function formatAuditAction(action) {
+            const key = 'audit.action.' + action;
+            const translated = t(key);
+            return translated !== key ? translated : action;
+        }
+
+        function exportCSV() {
+            window.location.href = '/admin/api/export';
+        }
+
+        function openReport() {
+            window.open('/admin/report', '_blank');
+        }
+
+        function setup2FA() {
+            fetch('/admin/api/2fa/setup').then(r => r.json()).then(d => {
+                document.getElementById('qr2faBox').style.display = 'block';
+                document.getElementById('qr2faImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(d.uri);
+                document.getElementById('sec2faMsg').textContent = '';
+            });
+        }
+
+        function enable2FA() {
+            const code = document.getElementById('totpCode').value;
+            const body = new URLSearchParams({code});
+            fetch('/admin/api/2fa/enable', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body})
+                .then(r => r.json())
+                .then(d => {
+                    if (d.ok) {
+                        document.getElementById('sec2faMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.security.enabled');
+                        document.getElementById('qr2faBox').style.display = 'none';
+                    } else {
+                        document.getElementById('sec2faMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> ' + (d.error || t('admin.common.error'));
+                    }
+                });
+        }
+
+        function loadTelegram() {
+            fetch('/admin/api/tg/').then(r => r.json()).then(d => {
+                document.getElementById('tgToken').value = d.token || '';
+                document.getElementById('tgChatID').value = d.chat_id || '';
+                document.getElementById('tgEnabled').checked = d.enabled === '1';
+                document.getElementById('tgLang').value = d.lang || 'uz';
+            }).catch(() => {});
+        }
+
+        function saveTelegram() {
+            const body = new URLSearchParams({
+                token: document.getElementById('tgToken').value.trim(),
+                chat_id: document.getElementById('tgChatID').value.trim(),
+                enabled: document.getElementById('tgEnabled').checked ? '1' : '0',
+                lang: document.getElementById('tgLang').value
+            });
+            fetch('/admin/api/tg/save', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body})
+                .then(r => r.json())
+                .then(d => {
+                    document.getElementById('tgMsg').innerHTML = d.ok ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.common.saved') : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> ' + t('admin.common.error');
+                });
+        }
+
+        function testTelegram() {
+            document.getElementById('tgMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> ' + t('admin.telegram.testSending');
+            fetch('/admin/api/tg/test', {method:'POST'})
+                .then(r => r.json())
+                .then(d => {
+                    document.getElementById('tgMsg').innerHTML = d.ok ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.telegram.testSent') : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> ' + (d.error || t('admin.common.error'));
+                });
+        }
+
+        function loadIPs() {
+            fetch('/admin/api/ips').then(r => r.json()).then(ips => {
+                const tbody = document.getElementById('ipsBody');
+                if (!ips || ips.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4">${t('admin.ips.empty')}</td></tr>`;
+                    return;
+                }
+                tbody.innerHTML = ips.map(e => `
+                    <tr>
+                        <td><code>${e.ip}</code></td>
+                        <td>${e.comment || '—'}</td>
+                        <td>${new Date(e.created_at).toLocaleDateString('uz')}</td>
+                        <td><button class="btn btn-small btn-danger" onclick="removeIP('${e.ip}')" title="O'chirish"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></td>
+                    </tr>`).join('');
+            }).catch(() => {});
+        }
+
+        function addIP() {
+            const ip = document.getElementById('newIP').value.trim();
+            const comment = document.getElementById('newIPComment').value.trim();
+            if (!ip) { document.getElementById('ipMsg').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> ' + t('admin.ips.enterIp'); return; }
+            const body = new URLSearchParams({ip, comment});
+            fetch('/admin/api/ips', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body})
+                .then(r => r.json())
+                .then(d => {
+                    document.getElementById('ipMsg').innerHTML = d.ok ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.ips.add') : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> ' + t('admin.common.error');
+                    if (d.ok) { document.getElementById('newIP').value = ''; document.getElementById('newIPComment').value = ''; loadIPs(); }
+                });
+        }
+
+        function removeIP(ip) {
+            if (!confirm(ip + t('admin.ips.removeConfirm'))) return;
+            fetch('/admin/api/ip/' + encodeURIComponent(ip), {method:'DELETE'})
+                .then(() => loadIPs());
+        }
+
+        function searchFiles() {
+            const q = document.getElementById('fileSearchInput').value.trim();
+            const el = document.getElementById('searchResults');
+            if (!q) { el.innerHTML = `<p style="color:var(--text-muted);">${t('admin.search.enterWord')}</p>`; return; }
+            el.innerHTML = `<p style="color:var(--text-muted);">${t('admin.search.searching')}</p>`;
+            fetch('/admin/api/search?q=' + encodeURIComponent(q))
+                .then(r => r.json())
+                .then(files => {
+                    if (!files || files.length === 0) {
+                        el.innerHTML = `<p style="color:var(--text-muted);">${t('admin.search.notFound')} "${q}"</p>`;
+                        return;
+                    }
+                    el.innerHTML = `
+                        <p style="color:var(--text-muted); margin-bottom:12px;">${files.length}${t('admin.search.results')}</p>
+                        <div class="table-wrapper">
+                        <table>
+                            <thead><tr><th data-i18n="admin.search.th.name">Nomi</th><th data-i18n="admin.search.th.comment">Izoh</th><th data-i18n="admin.search.th.size">Hajmi</th><th data-i18n="admin.search.th.version">Versiya</th><th data-i18n="admin.search.th.link">Havola</th><th data-i18n="admin.search.th.created">Yaratilgan</th></tr></thead>
+                            <tbody>
+                            ${files.map(f => `
+                                <tr>
+                                    <td>${f.name}</td>
+                                    <td>${f.description || '—'}</td>
+                                    <td>${formatSize(f.size)}</td>
+                                    <td>—</td>
+                                    <td>
+                                        <div class="link-cell">
+                                            <a href="/s/${f.token}" target="_blank" class="token-link" title="${window.location.origin}/s/${f.token}">${window.location.origin}/s/${f.token}</a>
+                                            <button class="btn btn-small btn-secondary copy-btn" onclick="copyText('${window.location.origin}/s/${f.token}')" title="${t('share.copyLink')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                                        </div>
+                                    </td>
+                                    <td>${new Date(f.created_at).toLocaleDateString('uz')}</td>
+                                </tr>`).join('')}
+                            </tbody>
+                        </table>
+                        </div>`;
+                })
+                .catch(() => { el.innerHTML = `<p style="color:var(--danger);">${t('admin.search.error')}</p>`; });
+        }
+
+        document.getElementById('fileSearchInput')?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') searchFiles();
+        });
+
+        loadStats(); loadDaily(); loadShares(); loadUsers(); loadServerStatus(); loadAnalytics(); loadAudit(); loadTelegram(); loadIPs(); loadSettings(); loadOnline();
+        setInterval(() => { loadStats(); loadShares(); loadServerStatus(); loadOnline(); }, 15000);
+
+        function loadOnline() {
+            fetch('/admin/api/online').then(r => r.json()).then(users => {
+                const el = document.getElementById('stOnline');
+                const list = document.getElementById('onlineUsers');
+                if (el) el.textContent = users.length;
+                if (list) {
+                    if (users.length === 0) {
+                        list.textContent = t('admin.server.noOnline');
+                    } else {
+                        list.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="#10b981" style="vertical-align:-1px"><circle cx="12" cy="12" r="10"/></svg> ' + users.map(u => u.username + ' (' + u.sessions + ')').join(', ');
+                    }
+                }
+            }).catch(() => {});
+        }
+
+        function loadSettings() {
+            fetch('/admin/api/settings').then(r => r.json()).then(s => {
+                if (s.max_total_size) document.getElementById('setMaxTotal').value = s.max_total_size;
+                if (s.rate_limit) document.getElementById('setRateLimit').value = s.rate_limit;
+                if (s.img_quality) document.getElementById('setImgQuality').value = s.img_quality;
+                if (s.img_max_dim) document.getElementById('setImgMaxDim').value = s.img_max_dim;
+                if (s.img_threshold) document.getElementById('setImgThreshold').value = s.img_threshold;
+                document.getElementById('setRegEnabled').checked = s.registration_enabled !== '0';
+                document.getElementById('setAvEnabled').checked = s.av_enabled === '1';
+                document.getElementById('setLdapEnabled').checked = s.ldap_enabled === '1';
+                if (s.ldap_url) document.getElementById('setLdapUrl').value = s.ldap_url;
+                if (s.ldap_base) document.getElementById('setLdapBase').value = s.ldap_base;
+                if (s.ldap_bind_dn) document.getElementById('setLdapBindDn').value = s.ldap_bind_dn;
+                if (s.ldap_user_domain) document.getElementById('setLdapUserDomain').value = s.ldap_user_domain;
+            }).catch(() => {});
+            // AV status
+            fetch('/admin/api/av-status').then(r => r.json()).then(st => {
+                const line = document.getElementById('avStatusLine');
+                if (st.available) {
+                    line.textContent = 'ClamAV: ' + st.version;
+                    line.style.color = '#10b981';
+                } else {
+                    line.textContent = 'ClamAV topilmadi — serverda o\'rnatilmagan';
+                    line.style.color = '#ef4444';
+                }
+            }).catch(() => {});
+        }
+    </script>
+</body>
+</html>

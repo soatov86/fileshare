@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FileShare — Fayl almashinuv</title>
+    <link rel="stylesheet" href="/static/style.css?v=11">
+    <link rel="stylesheet" href="/static/light.css?v=2">
+    <script src="/static/theme.js?v=3"></script>
+    <script src="/static/i18n.js?v=11"></script>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" href="/static/icon-192.png">
+    <meta name="theme-color" content="#8b5cf6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-top">
+                <h1><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> FileShare</h1>
+                <nav class="header-nav">
+                    {{if .User}}
+                        {{if .User.IsAdmin}}<a href="/admin" class="nav-link nav-accent"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> <span data-i18n="nav.admin">Admin panel</span></a>{{end}}
+                        <a href="/dashboard" class="nav-link" data-i18n="nav.dashboard"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Panelim</a>
+                        <a href="/logout" class="nav-link"><span data-i18n="nav.logout">Chiqish</span> ({{.User.Username}})</a>
+                    {{else}}
+                        <a href="/login" class="nav-link" data-i18n="login.title">Kirish</a>
+                        {{if .RegEnabled}}<a href="/register" class="nav-link nav-accent" data-i18n="login.register">Ro'yxatdan o'tish</a>{{end}}
+                    {{end}}
+                </nav>
+            </div>
+            <p class="subtitle" data-i18n="home.title">Fayllaringizni oson va xavfsiz almashing</p>
+        </header>
+
+        <main>
+            <div class="upload-zone glass-card" id="dropZone">
+                <div class="upload-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+                <h2 data-i18n="home.dropzone">Fayllarni bu yerga tashlang</h2>
+                <p data-i18n="home.dropzone.sub">bitta yoki bir nechtasini</p>
+                <label class="btn btn-primary">
+                    <span data-i18n="home.selectFile">Fayl tanlang</span>
+                    <input type="file" id="fileInput" hidden multiple>
+                </label>
+            </div>
+
+            <div class="options glass-card" id="options" style="display:none;">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+                    <div id="fileList" style="flex:1;min-width:200px;"></div>
+                    <button class="btn btn-small btn-secondary" id="addMoreBtn" title="Qo'shimcha fayl qo'shish" style="font-size:18px;font-weight:700;padding:4px 14px;">+</button>
+                </div>
+                <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> <span data-i18n="home.settings">Sozlamalar</span></h3>
+                
+                <div class="option-group">
+                    <label>
+                        <input type="checkbox" id="hasPassword">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="home.password">Parol bilan himoyalash</span>
+                    </label>
+                    <input type="password" id="passwordInput" placeholder="Parol" data-i18n-placeholder="ph.password" style="display:none; margin-top:8px;">
+                </div>
+
+                <div class="option-group">
+                    <label><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> <span data-i18n="home.expiry">Muddat:</span></label>
+                    <select id="expiresSelect">
+                        <option value="0" data-i18n="home.expiry.never">Hech qachon</option>
+                        <option value="1" data-i18n="home.expiry.1d">1 kun</option>
+                        <option value="7" selected data-i18n="home.expiry.7d">7 kun</option>
+                        <option value="30" data-i18n="home.expiry.30d">30 kun</option>
+                        <option value="90" data-i18n="home.expiry.90d">90 kun</option>
+                    </select>
+                </div>
+
+                <div class="option-group">
+                    <label>
+                        <input type="checkbox" id="hasLimit">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> <span data-i18n="home.limit">Yuklab olishlar sonini cheklash</span>
+                    </label>
+                    <input type="number" id="maxDownloads" min="1" max="1000" value="10" style="display:none; margin-top:8px;">
+                </div>
+
+                <div class="option-group">
+                    <label><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> <span data-i18n="home.description">Izoh (ixtiyoriy):</span></label>
+                    <input type="text" id="fileDescription" placeholder="Masalan: Loyiha hujjatlari" data-i18n-placeholder="ph.descExample" maxlength="200">
+                </div>
+
+                <div class="option-group">
+                    <label><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> <span data-i18n="home.folder">Katalog (ixtiyoriy):</span></label>
+                    <select id="folderSelect">
+                        <option value="0" data-i18n="home.folder.none">Katalogsiz</option>
+                    </select>
+                    <div class="folder-create">
+                        <input type="text" id="newFolderName" placeholder="Yangi katalog..." data-i18n-placeholder="ph.newFolder" maxlength="50">
+                        <button class="btn btn-small btn-secondary" onclick="createFolder()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+                    </div>
+                </div>
+
+                <button class="btn btn-success" id="uploadBtn" style="display:none;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> <span data-i18n="home.uploadBtn">Yuklash</span>
+                </button>
+            </div>
+
+            <div class="progress-zone glass-card" id="progressZone" style="display:none;">
+                <h3 data-i18n="msg.uploading">Yuklanmoqda...</h3>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <p id="progressText">0%</p>
+            </div>
+
+            <div class="result-zone glass-card" id="resultZone" style="display:none;">
+                <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> <span data-i18n="home.success">Fayllar muvaffaqiyatli yuklandi!</span></h3>
+                <div class="result-card">
+                    <p><strong data-i18n="home.files">Fayllar:</strong> <span id="resultFiles"></span></p>
+                    <p><strong data-i18n="home.totalSize">Jami hajm:</strong> <span id="resultSize"></span></p>
+                    <p><strong data-i18n="home.expiryDate">Muddat:</strong> <span id="resultExpiry"></span></p>
+                    
+                    <div class="share-link">
+                        <label><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> <span data-i18n="home.link">Havola:</span></label>
+                        <div class="link-box">
+                            <input type="text" id="shareUrl" readonly>
+                            <button class="btn btn-small btn-primary" onclick="copyLink()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span data-i18n="home.copy">Nusxa</span></button>
+                        </div>
+                    </div>
+
+                    <div class="share-actions">
+                        <div class="qr-box" id="qrBox">
+                            <img id="qrImage" alt="QR kod" width="160" height="160">
+                        </div>
+                        <div class="share-buttons">
+                            <a id="tgLink" class="btn btn-small btn-secondary" target="_blank"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> <span data-i18n="home.telegram">Telegram</span></a>
+                            <a id="mailLink" class="btn btn-small btn-secondary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg> <span data-i18n="home.email">Email</span></a>
+                            <a id="qrDownload" class="btn btn-small btn-secondary" download="qrcode.png"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> <span data-i18n="home.saveQR">QR saqlash</span></a>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-secondary" onclick="resetUpload()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> <span data-i18n="home.newUpload">Yangi fayl yuklash</span>
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p data-i18n="footer.text">FileShare — ichki tarmoq uchun fayl almashinuv tizimi</p>
+        </footer>
+    </div>
+
+    <script src="/static/qrcode.js?v=2"></script>
+    <script src="/static/app.js?v=8"></script>
+    <script>
+        // Service worker — PWA offline rejim
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
+    </script>
+</body>
+</html>

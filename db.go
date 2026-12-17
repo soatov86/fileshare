@@ -1,0 +1,722 @@
+package main
+
+import (
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"time"
+
+	_ "modernc.org/sqlite"
+	"golang.org/x/crypto/bcrypt"
+)
+
+type DB struct {
+	conn *sql.DB
+}
+
+func NewDB(path string) (*DB, error) {
+	conn, err := sql.Open("sqlite", path+"?_journal_mode=WAL&_busy_timeout=5000")
+	if err != nil {
+		return nil, err
+	}
+
+	schema := `
+	CREATE TABLE IF NOT EXISTS users (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		username TEXT UNIQUE NOT NULL,
+		password_hash TEXT NOT NULL,
+		is_admin BOOLEAN DEFAULT 0,
+		full_name TEXT DEFAULT '',
+		phone TEXT DEFAULT '',
+		department TEXT DEFAULT '',
+		position TEXT DEFAULT '',
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE TABLE IF NOT EXISTS shares (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		token TEXT UNIQUE NOT NULL,
+		user_id INTEGER,
+		password_hash TEXT DEFAULT '',
+		expires_at DATETIME,
+		max_downloads INTEGER DEFAULT 0,
+		download_count INTEGER DEFAULT 0,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		FOREIGN KEY(user_id) REFERENCES users(id)
+	);
+	CREATE TABLE IF NOT EXISTS files (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		share_id INTEGER NOT NULL,
+		original_name TEXT NOT NULL,
+		size INTEGER NOT NULL,
+		mime_type TEXT DEFAULT '',
+		storage_name TEXT NOT NULL,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		FOREIGN KEY(share_id) REFERENCES shares(id)
+	);
+	CREATE TABLE IF NOT EXISTS download_logs (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		share_id INTEGER NOT NULL,
+		file_id INTEGER,
+		ip TEXT DEFAULT '',
+		user_agent TEXT DEFAULT '',
+		downloaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		FOREIGN KEY(share_id) REFERENCES shares(id)
+	);
+	CREATE TABLE IF NOT EXISTS settings (
+		key TEXT PRIMARY KEY,
+		value TEXT
+	);
+	CREATE INDEX IF NOT EXISTS idx_shares_token ON shares(token);
+	CREATE INDEX IF NOT EXISTS idx_files_share ON files(share_id);
+	CREATE INDEX IF NOT EXISTS idx_logs_share ON download_logs(share_id);
+	CREATE TABLE IF NOT EXISTS audit_logs (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_name TEXT DEFAULT '',
+		action TEXT NOT NULL,
+		details TEXT DEFAULT '',
+		ip TEXT DEFAULT '',
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE TABLE IF NOT EXISTS folders (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_id INTEGER NOT NULL,
+		name TEXT NOT NULL,
+		color TEXT DEFAULT '#6366f1',
+		parent_id INTEGER DEFAULT 0,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		FOREIGN KEY(user_id) REFERENCES users(id)
+	);
+	CREATE TABLE IF NOT EXISTS ip_allowlist (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		ip TEXT UNIQUE NOT NULL,
+		comment TEXT DEFAULT '',
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE TABLE IF NOT EXISTS sessions (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		username TEXT NOT NULL,
+		token TEXT NOT NULL,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		last_seen DATETIME DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(username, token)
+	);
+	CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(username);
+	`
+	if _, err := conn.Exec(schema); err != nil {
+		return nil, err
+	}
+
+	// Migratsiya: folders jadvaliga parent_id ustuni (mavjud DB uchun)
+	var colCount int
+	conn.QueryRow("SELECT COUNT(*) FROM pragma_table_info('folders') WHERE name='parent_id'").Scan(&colCount)
+	if colCount == 0 {
+		conn.Exec("ALTER TABLE folders ADD COLUMN parent_id INTEGER DEFAULT 0")
+	}
+
+	// Migratsiya: users jadvaliga LDAP atributlari (mavjud DB uchun)
+	conn.QueryRow("SELECT COUNT(*) FROM pragma_table_info('users') WHERE name='full_name'").Scan(&colCount)
+	if colCount == 0 {
+		conn.Exec("ALTER TABLE users ADD COLUMN full_name TEXT DEFAULT ''")
+		conn.Exec("ALTER TABLE users ADD COLUMN phone TEXT DEFAULT ''")
+		conn.Exec("ALTER TABLE users ADD COLUMN department TEXT DEFAULT ''")
+		conn.Exec("ALTER TABLE users ADD COLUMN position TEXT DEFAULT ''")
+	}
+
+	return &DB{conn: conn}, nil
+}
+
+func (db *DB) Close() { db.conn.Close() }
+
+// ---------- Users ----------
+
+func (db *DB) CreateUser(username, password string, isAdmin bool) (int64, error) {
+	hash, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	res, err := db.conn.Exec("INSERT INTO users (username, password_hash, is_admin) VALUES (?, ?, ?)",
+		username, string(hash), isAdmin)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+func (db *DB) GetUser(username string) (*UserRecord, error) {
+	u := &UserRecord{}
+	var hash string
+	var isAdmin int
+	var createdAt time.Time
+	err := db.conn.QueryRow("SELECT id, username, password_hash, is_admin, COALESCE(full_name,''), COALESCE(phone,''), COALESCE(department,''), COALESCE(position,''), created_at FROM users WHERE username = ?", username).
+		Scan(&u.ID, &u.Username, &hash, &isAdmin, &u.FullName, &u.Phone, &u.Department, &u.Position, &createdAt)
+	if err != nil {
+		return nil, err
+	}
+	u.IsAdmin = isAdmin == 1
+	u.CreatedAt = createdAt
+	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte("")); err == nil {
+		// empty password check skipped
+	}
+	u.PasswordHash = hash
+	return u, nil
+}
+
+// UpdateUserLDAPAttributes — LDAP'dan kelgan atributlarni saqlash
+func (db *DB) UpdateUserLDAPAttributes(username, fullName, phone, department, position string) error {
+	_, err := db.conn.Exec("UPDATE users SET full_name=?, phone=?, department=?, position=? WHERE username=?",
+		fullName, phone, department, position, username)
+	return err
+}
+
+func (db *DB) CheckPassword(username, password string) (*UserRecord, error) {
+	u, err := db.GetUser(username)
+	if err != nil {
+		return nil, err
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)); err != nil {
+		return nil, fmt.Errorf("parol noto'g'ri")
+	}
+	return u, nil
+}
+
+// ---------- Sessions ----------
+
+// GetUserByUsername — username bo'yicha user (eski cookie fallback uchun)
+func (db *DB) GetUserByUsername(username string) (*UserRecord, error) {
+	return db.GetUser(username)
+}
+
+// GetSessionUser — token bo'yicha username topish
+func (db *DB) GetSessionUser(token string) (string, bool) {
+	var username string
+	err := db.conn.QueryRow("SELECT username FROM sessions WHERE token = ?", token).Scan(&username)
+	if err != nil {
+		return "", false
+	}
+	return username, true
+}
+
+// TouchSessionByUsername — eski usul cookie uchun last_seen yangilash
+func (db *DB) TouchSessionByUsername(username string) {
+	db.conn.Exec("UPDATE sessions SET last_seen = datetime('now') WHERE username = ?", username)
+}
+
+// CreateSession — yangi sessiya tokeni yaratadi (login'da chaqiriladi)
+func (db *DB) CreateSession(username, token string) error {
+	db.conn.Exec(`INSERT INTO sessions (username, token, created_at, last_seen) VALUES (?, ?, datetime('now'), datetime('now'))
+		ON CONFLICT(username, token) DO UPDATE SET last_seen = datetime('now')`, username, token)
+	return nil
+}
+
+// ValidateSession — token yaroqlimi tekshiradi
+func (db *DB) ValidateSession(username, token string) bool {
+	var count int
+	db.conn.QueryRow("SELECT COUNT(*) FROM sessions WHERE username = ? AND token = ?", username, token).Scan(&count)
+	return count > 0
+}
+
+// TouchSession — oxirgi faollik vaqtini yangilash
+func (db *DB) TouchSession(username, token string) {
+	db.conn.Exec("UPDATE sessions SET last_seen = datetime('now') WHERE username = ? AND token = ?", username, token)
+}
+
+// RevokeAllSessions — foydalanuvchining barcha sessiyalarini bekor qilish
+func (db *DB) RevokeAllSessions(username string) int {
+	res, err := db.conn.Exec("DELETE FROM sessions WHERE username = ?", username)
+	if err != nil {
+		return 0
+	}
+	n, _ := res.RowsAffected()
+	return int(n)
+}
+
+// GetOnlineUsers — oxirgi 5 daqiqada faol bo'lgan sessiyalar
+func (db *DB) GetOnlineUsers() ([]map[string]interface{}, error) {
+	rows, err := db.conn.Query(`SELECT username, COUNT(*) as sessions, MAX(last_seen) as last_seen FROM sessions WHERE last_seen >= datetime('now', '-5 minutes') GROUP BY username ORDER BY last_seen DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var users []map[string]interface{}
+	for rows.Next() {
+		var username string
+		var sessions int
+		var lastSeen string
+		rows.Scan(&username, &sessions, &lastSeen)
+		users = append(users, map[string]interface{}{
+			"username": username, "sessions": sessions, "last_seen": lastSeen,
+		})
+	}
+	return users, nil
+}
+
+// CleanupOldSessions — 30 kundan eski sessiyalarni o'chirish
+func (db *DB) CleanupOldSessions() {
+	db.conn.Exec("DELETE FROM sessions WHERE last_seen < datetime('now', '-30 days')")
+}
+
+func (db *DB) GetAllUsers() ([]UserRecord, error) {
+	rows, err := db.conn.Query("SELECT id, username, password_hash, is_admin, COALESCE(full_name,''), COALESCE(phone,''), COALESCE(department,''), COALESCE(position,''), created_at FROM users ORDER BY created_at DESC")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var users []UserRecord
+	for rows.Next() {
+		u := UserRecord{}
+		var hash string
+		var isAdmin int
+		err := rows.Scan(&u.ID, &u.Username, &hash, &isAdmin, &u.FullName, &u.Phone, &u.Department, &u.Position, &u.CreatedAt)
+		if err != nil {
+			continue
+		}
+		u.IsAdmin = isAdmin == 1
+		u.PasswordHash = hash
+		users = append(users, u)
+	}
+	return users, nil
+}
+
+func (db *DB) DeleteUser(id int64) error {
+	_, err := db.conn.Exec("DELETE FROM users WHERE id = ?", id)
+	return err
+}
+
+// ---------- Shares ----------
+
+func randomToken() string {
+	b := make([]byte, 16)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func (db *DB) CreateShare(userID int64, password string, expiresAt *time.Time, maxDownloads int) (*ShareRecord, error) {
+	token := randomToken()
+	var passwordHash string
+	if password != "" {
+		hash, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+		passwordHash = string(hash)
+	}
+	var expires sql.NullTime
+	if expiresAt != nil {
+		expires = sql.NullTime{Time: *expiresAt, Valid: true}
+	}
+	res, err := db.conn.Exec(`INSERT INTO shares (token, user_id, password_hash, expires_at, max_downloads) VALUES (?, ?, ?, ?, ?)`,
+		token, userID, passwordHash, expires, maxDownloads)
+	if err != nil {
+		return nil, err
+	}
+	id, _ := res.LastInsertId()
+	return &ShareRecord{
+		ID: id, Token: token, UserID: userID,
+		HasPassword: passwordHash != "", PasswordHash: passwordHash,
+		ExpiresAt: expiresAt, MaxDownloads: maxDownloads, CreatedAt: time.Now(),
+	}, nil
+}
+
+func (db *DB) GetShareByToken(token string) (*ShareRecord, error) {
+	s := &ShareRecord{}
+	var passwordHash string
+	var expires sql.NullTime
+	var createdAt time.Time
+	err := db.conn.QueryRow(`SELECT id, token, user_id, password_hash, expires_at, max_downloads, download_count, created_at FROM shares WHERE token = ?`, token).
+		Scan(&s.ID, &s.Token, &s.UserID, &passwordHash, &expires, &s.MaxDownloads, &s.DownloadCount, &createdAt)
+	if err != nil {
+		return nil, err
+	}
+	s.HasPassword = passwordHash != ""
+	s.PasswordHash = passwordHash
+	if expires.Valid {
+		s.ExpiresAt = &expires.Time
+	}
+	s.CreatedAt = createdAt
+	return s, nil
+}
+
+func (db *DB) GetSharesByUser(userID int64) ([]ShareRecord, error) {
+	rows, err := db.conn.Query(`SELECT id, token, user_id, password_hash, expires_at, max_downloads, download_count, created_at FROM shares WHERE user_id = ? ORDER BY created_at DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var shares []ShareRecord
+	for rows.Next() {
+		s := ShareRecord{}
+		var passwordHash string
+		var expires sql.NullTime
+		err := rows.Scan(&s.ID, &s.Token, &s.UserID, &passwordHash, &expires, &s.MaxDownloads, &s.DownloadCount, &s.CreatedAt)
+		if err != nil {
+			continue
+		}
+		s.HasPassword = passwordHash != ""
+		if expires.Valid {
+			s.ExpiresAt = &expires.Time
+		}
+		shares = append(shares, s)
+	}
+	return shares, nil
+}
+
+func (db *DB) GetAllShares() ([]ShareRecord, error) {
+	rows, err := db.conn.Query(`SELECT id, token, user_id, password_hash, expires_at, max_downloads, download_count, created_at FROM shares ORDER BY created_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var shares []ShareRecord
+	for rows.Next() {
+		s := ShareRecord{}
+		var passwordHash string
+		var expires sql.NullTime
+		err := rows.Scan(&s.ID, &s.Token, &s.UserID, &passwordHash, &expires, &s.MaxDownloads, &s.DownloadCount, &s.CreatedAt)
+		if err != nil {
+			continue
+		}
+		s.HasPassword = passwordHash != ""
+		if expires.Valid {
+			s.ExpiresAt = &expires.Time
+		}
+		shares = append(shares, s)
+	}
+	return shares, nil
+}
+
+func (db *DB) IncrementShareDownloads(id int64) {
+	db.conn.Exec("UPDATE shares SET download_count = download_count + 1 WHERE id = ?", id)
+}
+
+func (db *DB) ExtendShare(id int64, days int) error {
+	_, err := db.conn.Exec("UPDATE shares SET expires_at = datetime(COALESCE(expires_at, datetime('now')), ?) WHERE id = ?",
+		fmt.Sprintf("+%d days", days), id)
+	return err
+}
+
+func (db *DB) DeleteShare(id int64) error {
+	// Fayllarni olish
+	rows, err := db.conn.Query("SELECT storage_name FROM files WHERE share_id = ?", id)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var sn string
+		rows.Scan(&sn)
+		os.Remove(cfg.DataDir + "/" + sn)
+	}
+	db.conn.Exec("DELETE FROM download_logs WHERE share_id = ?", id)
+	_, err = db.conn.Exec("DELETE FROM files WHERE share_id = ?", id)
+	if err != nil {
+		return err
+	}
+	_, err = db.conn.Exec("DELETE FROM shares WHERE id = ?", id)
+	return err
+}
+
+// ---------- Files ----------
+
+func (db *DB) InsertFile(shareID int64, name string, size int64, mime, storageName string, folderID int64, description string) error {
+	_, err := db.conn.Exec(`INSERT INTO files (share_id, original_name, size, mime_type, storage_name, folder_id, description) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		shareID, name, size, mime, storageName, folderID, description)
+	return err
+}
+
+func (db *DB) GetFilesByShare(shareID int64) ([]FileRecord, error) {
+	rows, err := db.conn.Query("SELECT id, share_id, original_name, size, mime_type, storage_name, created_at FROM files WHERE share_id = ?", shareID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var files []FileRecord
+	for rows.Next() {
+		f := FileRecord{}
+		err := rows.Scan(&f.ID, &f.ShareID, &f.OriginalName, &f.Size, &f.MimeType, &f.StorageName, &f.CreatedAt)
+		if err != nil {
+			continue
+		}
+		files = append(files, f)
+	}
+	return files, nil
+}
+
+func (db *DB) GetFile(id int64) (*FileRecord, error) {
+	f := &FileRecord{}
+	err := db.conn.QueryRow("SELECT id, share_id, original_name, size, mime_type, storage_name, created_at, COALESCE(description,''), version, COALESCE(parent_id,0), COALESCE(folder_id,0) FROM files WHERE id = ?", id).
+		Scan(&f.ID, &f.ShareID, &f.OriginalName, &f.Size, &f.MimeType, &f.StorageName, &f.CreatedAt, &f.Description, &f.Version, &f.ParentID, &f.FolderID)
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+func (db *DB) GetFileByStorage(storageName string) (*FileRecord, error) {
+	f := &FileRecord{}
+	err := db.conn.QueryRow("SELECT id, share_id, original_name, size, mime_type, storage_name, created_at FROM files WHERE storage_name = ?", storageName).
+		Scan(&f.ID, &f.ShareID, &f.OriginalName, &f.Size, &f.MimeType, &f.StorageName, &f.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+// GetFileVersions — faylning barcha versiyalarini qaytaradi (oxirgi versiya birinchi)
+func (db *DB) GetFileVersions(fileID int64) ([]FileRecord, error) {
+	// Avval joriy faylni topamiz
+	var rootID int64
+	var parentID int64
+	err := db.conn.QueryRow("SELECT COALESCE(parent_id, 0), version FROM files WHERE id = ?", fileID).Scan(&parentID, &rootID)
+	if err != nil {
+		return nil, err
+	}
+	// Agar bu root bo'lsa — parent_id = 0, barcha bolalar + o'zi
+	// Agar bu bola bo'lsa — root'ni topib, barcha versiyalarni olamiz
+	var rootFileID int64
+	if parentID == 0 {
+		rootFileID = fileID
+	} else {
+		// Root'gacha ko'tarilamiz
+		currentID := fileID
+		for i := 0; i < 50; i++ { // himoya: cheksiz sikl
+			var pid int64
+			err := db.conn.QueryRow("SELECT COALESCE(parent_id, 0) FROM files WHERE id = ?", currentID).Scan(&pid)
+			if err != nil || pid == 0 {
+				rootFileID = currentID
+				break
+			}
+			currentID = pid
+		}
+	}
+	rows, err := db.conn.Query(`SELECT id, share_id, original_name, size, mime_type, storage_name, created_at, COALESCE(description,''), version, COALESCE(parent_id,0), COALESCE(folder_id,0) FROM files WHERE id = ? OR parent_id = ? ORDER BY version DESC`, rootFileID, rootFileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var files []FileRecord
+	for rows.Next() {
+		var f FileRecord
+		err := rows.Scan(&f.ID, &f.ShareID, &f.OriginalName, &f.Size, &f.MimeType, &f.StorageName, &f.CreatedAt, &f.Description, &f.Version, &f.ParentID, &f.FolderID)
+		if err != nil {
+			continue
+		}
+		files = append(files, f)
+	}
+	return files, nil
+}
+
+// ---------- Download logs ----------
+
+func (db *DB) LogDownload(shareID, fileID int64, ip, ua string) {
+	db.conn.Exec("INSERT INTO download_logs (share_id, file_id, ip, user_agent) VALUES (?, ?, ?, ?)", shareID, fileID, ip, ua)
+}
+
+func (db *DB) GetDownloadLogs(shareID int64, limit int) ([]DownloadLog, error) {
+	rows, err := db.conn.Query(`SELECT id, share_id, file_id, ip, user_agent, downloaded_at FROM download_logs WHERE share_id = ? ORDER BY downloaded_at DESC LIMIT ?`, shareID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var logs []DownloadLog
+	for rows.Next() {
+		l := DownloadLog{}
+		err := rows.Scan(&l.ID, &l.ShareID, &l.FileID, &l.IP, &l.UserAgent, &l.DownloadedAt)
+		if err != nil {
+			continue
+		}
+		logs = append(logs, l)
+	}
+	return logs, nil
+}
+
+// ---------- Stats ----------
+
+func (db *DB) GetStats() (map[string]int64, error) {
+	stats := make(map[string]int64)
+	var totalFiles, totalSize, totalDownloads, expiredShares, totalUsers int64
+	db.conn.QueryRow("SELECT COUNT(*) FROM files").Scan(&totalFiles)
+	db.conn.QueryRow("SELECT COALESCE(SUM(size), 0) FROM files").Scan(&totalSize)
+	db.conn.QueryRow("SELECT COALESCE(SUM(download_count), 0) FROM shares").Scan(&totalDownloads)
+	db.conn.QueryRow("SELECT COUNT(*) FROM shares WHERE expires_at IS NOT NULL AND expires_at < datetime('now')").Scan(&expiredShares)
+	db.conn.QueryRow("SELECT COUNT(*) FROM users").Scan(&totalUsers)
+	stats["total_files"] = totalFiles
+	stats["total_size"] = totalSize
+	stats["total_downloads"] = totalDownloads
+	stats["expired_shares"] = expiredShares
+	stats["total_users"] = totalUsers
+	return stats, nil
+}
+
+func (db *DB) GetDailyUploads(days int) ([]DailyStat, error) {
+	rows, err := db.conn.Query(`SELECT date(created_at) as d, COUNT(*), COALESCE(SUM(size),0) FROM files WHERE created_at >= date('now', ?) GROUP BY d ORDER BY d`, fmt.Sprintf("-%d days", days))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var stats []DailyStat
+	for rows.Next() {
+		var s DailyStat
+		rows.Scan(&s.Date, &s.Count, &s.Size)
+		stats = append(stats, s)
+	}
+	return stats, nil
+}
+
+// ---------- Settings ----------
+
+func (db *DB) GetSetting(key string) string {
+	var val string
+	db.conn.QueryRow("SELECT value FROM settings WHERE key = ?", key).Scan(&val)
+	return val
+}
+
+func (db *DB) SetSetting(key, value string) {
+	db.conn.Exec("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value)
+}
+
+// ---------- Cleanup ----------
+
+func (db *DB) DeleteExpired() int {
+	rows, err := db.conn.Query("SELECT id FROM shares WHERE expires_at IS NOT NULL AND expires_at < datetime('now')")
+	if err != nil {
+		return 0
+	}
+	defer rows.Close()
+	count := 0
+	for rows.Next() {
+		var id int64
+		rows.Scan(&id)
+		db.DeleteShare(id)
+		count++
+	}
+	return count
+}
+
+// ---------- Backup ----------
+
+func (db *DB) Backup(dbPath string) error {
+	// SQLite backup — oddiy nusxa
+	src, err := os.Open(dbPath)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	backupPath := dbPath + ".bak"
+	dst, err := os.Create(backupPath)
+	if err != nil {
+		return err
+	}
+	defer dst.Close()
+	_, err = dst.ReadFrom(src)
+	return err
+}
+
+// ---------- Audit ----------
+
+func (db *DB) AddAudit(userName, action, details, ip string) {
+	db.conn.Exec("INSERT INTO audit_logs (username, action, detail, ip) VALUES (?, ?, ?, ?)", userName, action, details, ip)
+}
+
+// getImgSetting — rasm siqish sozlamasini DB'dan olish (default bilan)
+func getImgSetting(key, defaultVal string) string {
+	v := db.GetSetting(key)
+	if v == "" {
+		return defaultVal
+	}
+	return v
+}
+
+func (db *DB) GetAuditLogs(limit int) ([]map[string]interface{}, error) {
+	rows, err := db.conn.Query("SELECT id, username, action, detail, ip, created_at FROM audit_logs ORDER BY id DESC LIMIT ?", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var logs []map[string]interface{}
+	for rows.Next() {
+		var id int64
+		var user, action, detail, ip, createdAt string
+		rows.Scan(&id, &user, &action, &detail, &ip, &createdAt)
+		logs = append(logs, map[string]interface{}{
+			"id": id, "user_name": user, "action": action, "details": detail, "ip": ip, "created_at": createdAt,
+		})
+	}
+	return logs, nil
+}
+
+// GetSharesExpiringSoon — yaqin vaqtda tugaydigan havolalar
+func (db *DB) GetSharesExpiringSoon(hours int) ([]ShareRecord, error) {
+	rows, err := db.conn.Query(`SELECT id, token, COALESCE(user_id,0), CASE WHEN password_hash != '' THEN 1 ELSE 0 END, expires_at, max_downloads, download_count, created_at FROM shares WHERE expires_at IS NOT NULL AND expires_at BETWEEN datetime('now') AND datetime('now', ?)`, fmt.Sprintf("+%d hours", hours))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var shares []ShareRecord
+	for rows.Next() {
+		var s ShareRecord
+		var expiresAt *time.Time
+		var hasPw int
+		rows.Scan(&s.ID, &s.Token, &s.UserID, &hasPw, &expiresAt, &s.MaxDownloads, &s.DownloadCount, &s.CreatedAt)
+		s.HasPassword = hasPw == 1
+		s.ExpiresAt = expiresAt
+		shares = append(shares, s)
+	}
+	return shares, nil
+}
+
+// ---------- Folders (kataloglar) ----------
+
+func (db *DB) CreateFolder(userID int64, name, color string, parentID int64) (int64, error) {
+	if color == "" {
+		color = "#8b5cf6"
+	}
+	res, err := db.conn.Exec("INSERT INTO folders (user_id, name, color, parent_id) VALUES (?, ?, ?, ?)", userID, name, color, parentID)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+func (db *DB) GetFolders(userID int64, parentID int64) ([]map[string]interface{}, error) {
+	rows, err := db.conn.Query("SELECT id, user_id, name, color, COALESCE(parent_id,0), created_at FROM folders WHERE user_id = ? AND COALESCE(parent_id,0) = ? ORDER BY created_at DESC", userID, parentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var folders []map[string]interface{}
+	for rows.Next() {
+		var id, uid, pid int64
+		var name, color, createdAt string
+		rows.Scan(&id, &uid, &name, &color, &pid, &createdAt)
+		folders = append(folders, map[string]interface{}{
+			"id": id, "user_id": uid, "name": name, "color": color, "parent_id": pid, "created_at": createdAt,
+		})
+	}
+	if folders == nil {
+		folders = []map[string]interface{}{}
+	}
+	return folders, nil
+}
+
+func (db *DB) DeleteFolder(id int64) error {
+	// Katalogdagi fayllarni katalogsiz qilamiz (o'chirmaymiz)
+	db.conn.Exec("UPDATE files SET folder_id = 0 WHERE folder_id = ?", id)
+	// Ichki papkalarni ham katalogsiz qilamiz (o'chirmaymiz — ildizga ko'chiramiz)
+	db.conn.Exec("UPDATE folders SET parent_id = 0 WHERE parent_id = ?", id)
+	_, err := db.conn.Exec("DELETE FROM folders WHERE id = ?", id)
+	return err
+}
+
+func (db *DB) GetFolderFiles(folderID int64) ([]FileRecord, error) {
+	rows, err := db.conn.Query(`SELECT id, share_id, original_name, size, mime_type, storage_name, created_at, COALESCE(description,''), version, COALESCE(parent_id,0), folder_id FROM files WHERE folder_id = ? ORDER BY created_at DESC`, folderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var files []FileRecord
+	for rows.Next() {
+		var f FileRecord
+		rows.Scan(&f.ID, &f.ShareID, &f.OriginalName, &f.Size, &f.MimeType, &f.StorageName, &f.CreatedAt, &f.Description, &f.Version, &f.ParentID, &f.FolderID)
+		files = append(files, f)
+	}
+	if files == nil {
+		files = []FileRecord{}
+	}
+	return files, nil
+}

@@ -1,0 +1,25 @@
+# Deploy arxivlari
+deploy-v*.tar.gz
+static-update.tar.gz
+
+# Ma'lumotlar bazasi va fayllar
+*.db
+*.db-wal
+*.db-shm
+data/
+
+# Test fayllari
+test-*.txt
+*.pyc
+__pycache__/
+
+# Vaqtinchalik
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp

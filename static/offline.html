@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline — FileShare</title>
+    <link rel="stylesheet" href="/static/style.css?v=11">
+    <link rel="stylesheet" href="/static/light.css?v=2">
+    <script src="/static/theme.js?v=3"></script>
+    <script src="/static/i18n.js?v=11"></script>
+</head>
+<body>
+    <div class="container container-small">
+        <header>
+            <h1><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> <span data-i18n="off.title">Offline rejim</span></h1>
+            <p class="subtitle" data-i18n="off.subtitle">Internet aloqasi yo'q</p>
+        </header>
+
+        <main>
+            <div class="error-card glass-card">
+                <div class="error-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></div>
+                <h2 data-i18n="off.heading">Tarmoqqa ulanib bo'lmadi</h2>
+                <p data-i18n="off.line1">FileShare serveriga ulanib bo'lmayapti.</p>
+                <p data-i18n="off.line2">Wi-Fi yoki tarmoq cable'ingizni tekshiring va qayta urinib ko'ring.</p>
+                <button class="btn btn-primary" onclick="location.reload()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> <span data-i18n="off.retry">Qayta urinish</span></button>
+            </div>
+        </main>
+
+        <footer>
+            <p data-i18n="footer.text">FileShare — ichki tarmoq uchun fayl almashinuv tizimi</p>
+        </footer>
+    </div>
+</body>
+</html>

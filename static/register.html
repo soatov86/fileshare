@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ro'yxatdan o'tish — FileShare</title>
+    <link rel="stylesheet" href="/static/style.css?v=11">
+    <link rel="stylesheet" href="/static/light.css?v=2">
+    <script src="/static/theme.js?v=3"></script>
+    <script src="/static/i18n.js?v=11"></script>
+</head>
+<body>
+    <div class="container container-small">
+        <header>
+            <h1><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg> <span data-i18n="reg.title">Ro'yxatdan o'tish</span></h1>
+            <p class="subtitle" data-i18n="reg.subtitle">Yangi hisob yarating</p>
+        </header>
+
+        <main>
+            <form method="POST" action="/register" class="login-form glass-card">
+                {{if .Error}}
+                <div class="error-box">{{.Error}}</div>
+                {{end}}
+                
+                <div class="form-group">
+                    <label>Login (в‰Ґ3 belgi):</label>
+                    <input type="text" name="username" placeholder="loginingiz" data-i18n-placeholder="ph.username" required autofocus>
+                </div>
+
+                <div class="form-group">
+                    <label>Parol (в‰Ґ4 belgi):</label>
+                    <input type="password" name="password" placeholder="••••••••" required>
+                </div>
+
+                <button type="submit" class="btn btn-success btn-large" data-i18n="reg.btn">Yaratish</button>
+
+                <p class="form-footer"><span data-i18n="reg.hasAccount">Hisobingiz bormi?</span> <a href="/login" data-i18n="reg.login">Kiring</a></p>
+            </form>
+        </main>
+
+        <footer>
+            <a href="/" data-i18n="nav.home">← Bosh sahifa</a>
+        </footer>
+    </div>
+</body>
+</html>
