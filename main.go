@@ -93,9 +93,18 @@ func rateLimitCheck(key string, limit int, window time.Duration) bool {
 
 // rateLimitMiddleware — IP bo'yicha umumiy rate limiting middleware
 // Har bir IP uchun daqiqada 120 ta so'rovdan ko'p bo'lmasin
+// Login POST so'rovlariga alohida limit: 5 daqiqada 10 ta
 func rateLimitMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := clientIP(r)
+		// Login POST — alohida qattiqroq limit
+		if r.Method == "POST" && r.URL.Path == "/login" {
+			if !rateLimitCheck(ip+":login", 10, 5*time.Minute) {
+				http.Error(w, `{"error":"Juda ko'p urinish — 5 daqiqadan keyin qayta urinib ko'ring"}`, 429)
+				return
+			}
+		}
+		// Umumiy limit
 		key := ip + ":global"
 		if !rateLimitCheck(key, 120, time.Minute) {
 			http.Error(w, `{"error":"Juda ko'p so'rov — biroz kutib turing"}`, 429)
@@ -514,12 +523,6 @@ func cleanupExpired() {
 
 func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
-		ip := clientIP(r)
-		if !loginRateLimit(ip) {
-			db.AddAudit(r.FormValue("username"), "login_blocked", "rate limit", ip)
-			tmpl.ExecuteTemplate(w, "login.html", map[string]interface{}{"Error": "Juda ko'p urinish — 5 daqiqadan keyin qayta urinib ko'ring", "RegEnabled": db.GetSetting("registration_enabled") != "0"})
-			return
-		}
 		username := r.FormValue("username")
 		password := r.FormValue("password")
 
