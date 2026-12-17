@@ -3,7 +3,9 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	crypto_rand "crypto/rand"
 	"crypto/tls"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -388,7 +390,7 @@ func main() {
 		// HTTPS server
 		server := &http.Server{
 			Addr:         ":" + tlsPort,
-			Handler:      logMiddleware(mux),
+			Handler:      securityMiddleware(logMiddleware(mux)),
 			ReadTimeout:  30 * time.Minute,
 			WriteTimeout: 30 * time.Minute,
 		}
@@ -397,7 +399,7 @@ func main() {
 	} else {
 		server := &http.Server{
 			Addr:         ":" + cfg.Port,
-			Handler:      logMiddleware(mux),
+			Handler:      securityMiddleware(logMiddleware(mux)),
 			ReadTimeout:  30 * time.Minute,
 			WriteTimeout: 30 * time.Minute,
 		}
@@ -408,8 +410,19 @@ func main() {
 func seedAdmin() {
 	users, _ := db.GetAllUsers()
 	if len(users) == 0 {
-		db.CreateUser("admin", getEnv("ADMIN_PASSWORD", "admin123"), true)
-		log.Printf("👤 Admin yaratildi: admin / %s", getEnv("ADMIN_PASSWORD", "admin123"))
+		adminPW := getEnv("ADMIN_PASSWORD", "")
+		if adminPW == "" {
+			// Parol berilmagan — random parol yaratish va log'ga yozish
+			b := make([]byte, 12)
+			crypto_rand.Read(b)
+			adminPW = hex.EncodeToString(b)
+			log.Printf("⚠ ADMIN_PASSWORD berilmagan — random admin parol: %s", adminPW)
+			log.Printf("⚠ Bu parolni saqlang yoki ADMIN_PASSWORD env bilan o'rnating!")
+		}
+		db.CreateUser("admin", adminPW, true)
+		if getEnv("ADMIN_PASSWORD", "") != "" {
+			log.Printf("👤 Admin yaratildi: admin / (ADMIN_PASSWORD env)")
+		}
 	}
 }
 
@@ -418,6 +431,21 @@ func logMiddleware(next http.Handler) http.Handler {
 		start := time.Now()
 		next.ServeHTTP(w, r)
 		log.Printf("%s %s %s", r.Method, r.URL.Path, time.Since(start))
+	})
+}
+
+// securityMiddleware — xavfsizlik sarlavhalari
+func securityMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:; connect-src 'self'; object-src 'none'")
+		if r.TLS != nil {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -567,7 +595,7 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		sessionToken := randomToken() + randomToken()
 		db.CreateSession(u.Username, sessionToken)
 		db.AddAudit(u.Username, "login", "", clientIP(r))
-		http.SetCookie(w, &http.Cookie{Name: "session_token", Value: sessionToken, Path: "/", HttpOnly: true, MaxAge: 86400 * 7})
+		http.SetCookie(w, &http.Cookie{Name: "session_token", Value: sessionToken, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 86400 * 7})
 		http.Redirect(w, r, "/dashboard", 302)
 		return
 	}
@@ -605,8 +633,11 @@ func handleRegisterPage(w http.ResponseWriter, r *http.Request) {
 func handleLogout(w http.ResponseWriter, r *http.Request) {
 	if u := getSessionUser(r); u != nil {
 		db.AddAudit(u.Username, "logout", "", clientIP(r))
+		if c, err := r.Cookie("session_token"); err == nil {
+			db.DeleteSession(u.Username, c.Value)
+		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: "session_token", Value: "", Path: "/", MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: "session_token", Value: "", Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 	http.Redirect(w, r, "/", 302)
 }
 

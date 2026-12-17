@@ -214,6 +214,11 @@ func (db *DB) ValidateSession(username, token string) bool {
 	return count > 0
 }
 
+// DeleteSession — sessiyani bekor qiladi (logout'da chaqiriladi)
+func (db *DB) DeleteSession(username, token string) {
+	db.conn.Exec("DELETE FROM sessions WHERE username = ? AND token = ?", username, token)
+}
+
 // TouchSession — oxirgi faollik vaqtini yangilash
 func (db *DB) TouchSession(username, token string) {
 	db.conn.Exec("UPDATE sessions SET last_seen = datetime('now') WHERE username = ? AND token = ?", username, token)
