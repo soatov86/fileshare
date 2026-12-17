@@ -1,16 +1,101 @@
 package main
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"os"
 	"time"
 
 	_ "modernc.org/sqlite"
 	"golang.org/x/crypto/bcrypt"
 )
+
+// ---------- Shifrlash (LDAP parol uchun) ----------
+
+// getEncryptionKey — DB papkasidan yoki env'dan kalit oladi
+func getEncryptionKey() []byte {
+	// 1. Env o'zgaruvchisi (ustuvorlik)
+	if k := os.Getenv("FILESHARE_ENC_KEY"); k != "" {
+		b, err := hex.DecodeString(k)
+		if err == nil && len(b) == 32 {
+			return b
+		}
+	}
+	// 2. DB papkasidagi .enc_key fayli
+	keyPath := "fileshare.db.enc_key"
+	if data, err := os.ReadFile(keyPath); err == nil {
+		b, err := hex.DecodeString(string(data))
+		if err == nil && len(b) == 32 {
+			return b
+		}
+	}
+	// 3. Yangi kalit yaratish va saqlash
+	b := make([]byte, 32)
+	rand.Read(b)
+	os.WriteFile(keyPath, []byte(hex.EncodeToString(b)), 0600)
+	return b
+}
+
+// encryptString — matnni AES-GCM bilan shifrlash
+func encryptString(plaintext string) (string, error) {
+	if plaintext == "" {
+		return "", nil
+	}
+	key := getEncryptionKey()
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return "", err
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", err
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return "", err
+	}
+	ciphertext := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
+	return "enc:" + hex.EncodeToString(ciphertext), nil
+}
+
+// decryptString — shifrlangan matnni ochish
+func decryptString(encrypted string) (string, error) {
+	if encrypted == "" {
+		return "", nil
+	}
+	// Agar "enc:" prefiksi bo'lmasa — eski ochiq matn (fallback)
+	if len(encrypted) < 4 || encrypted[:4] != "enc:" {
+		return encrypted, nil
+	}
+	data, err := hex.DecodeString(encrypted[4:])
+	if err != nil {
+		return "", err
+	}
+	key := getEncryptionKey()
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return "", err
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", err
+	}
+	nonceSize := gcm.NonceSize()
+	if len(data) < nonceSize {
+		return "", fmt.Errorf("shifrlangan matn juda qisqa")
+	}
+	nonce, ciphertext := data[:nonceSize], data[nonceSize:]
+	plaintext, err := gcm.Open(nil, nonce, ciphertext, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(plaintext), nil
+}
 
 type DB struct {
 	conn *sql.DB

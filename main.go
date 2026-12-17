@@ -597,7 +597,7 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 						ldapURL := db.GetSetting("ldap_url")
 						ldapBase := db.GetSetting("ldap_base")
 						ldapBindDN := db.GetSetting("ldap_bind_dn")
-						ldapBindPW := db.GetSetting("ldap_bind_password")
+						ldapBindPW, _ := decryptString(db.GetSetting("ldap_bind_password"))
 						if ldapURL != "" && ldapBase != "" && ldapBindDN != "" {
 							// LDAP filter: (sAMAccountName=username)
 							ldapFilter := "(sAMAccountName=" + username + ")"
@@ -1363,7 +1363,12 @@ func handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 		db.SetSetting("ldap_bind_dn", r.FormValue("ldap_bind_dn"))
 	}
 	if r.FormValue("ldap_bind_password") != "" {
-		db.SetSetting("ldap_bind_password", r.FormValue("ldap_bind_password"))
+		encPW, err := encryptString(r.FormValue("ldap_bind_password"))
+		if err != nil {
+			jsonErrI18n(w, r, 500, "db_error")
+			return
+		}
+		db.SetSetting("ldap_bind_password", encPW)
 	}
 	if r.FormValue("ldap_user_domain") != "" {
 		db.SetSetting("ldap_user_domain", r.FormValue("ldap_user_domain"))
@@ -2345,12 +2350,21 @@ func parseLDAPSearchEntry(data []byte) map[string]string {
 func ldapSearchViaCommand(url, bindDN, bindPassword, searchBase, filter string, attributes []string) (map[string]string, error) {
 	result := make(map[string]string)
 	
-	// Build ldapsearch command
+	// Parolni vaqtinchalik faylga yozish (ps'da ko'rinmasligi uchun)
+	pwFile, err := os.CreateTemp("", "ldap_pw_*")
+	if err != nil {
+		return nil, fmt.Errorf("parol fayli yaratib bo'lmadi: %v", err)
+	}
+	defer os.Remove(pwFile.Name())
+	pwFile.WriteString(bindPassword)
+	pwFile.Close()
+	
+	// Build ldapsearch command — parol fayl orqali (-y)
 	args := []string{
 		"-x",
 		"-H", url,
 		"-D", bindDN,
-		"-w", bindPassword,
+		"-y", pwFile.Name(),
 		"-b", searchBase,
 		filter,
 	}
