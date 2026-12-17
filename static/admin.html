@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/static/style.css?v=18">
     <link rel="stylesheet" href="/static/light.css?v=2">
     <script src="/static/theme.js?v=3"></script>
-    <script src="/static/i18n.js?v=19"></script>
+    <script src="/static/i18n.js?v=20"></script>
 </head>
 <body>
     <div class="container container-wide">
@@ -203,10 +203,17 @@
                     <p data-i18n="admin.security.desc">Google Authenticator yoki boshqa TOTP ilovasi bilan ikki bosqichli kirish:</p>
                     <div id="sec2faStatus" style="margin-bottom:12px;font-weight:600;"></div>
                     <div id="qr2faBox" style="display:none;">
-                        <img id="qr2faImg" alt="2FA QR" width="200" height="200">
-                        <p data-i18n="admin.security.scan">Kodni ilovaga skanerlang va pastdagi maydonga kiriting:</p>
-                        <input type="text" id="totpCode" placeholder="6 raqamli kod" data-i18n-placeholder="admin.security.code" inputmode="numeric" style="max-width:200px;">
-                        <button class="btn btn-success" onclick="enable2FA()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> <span data-i18n="admin.security.enable">Yoqish</span></button>
+                        <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+                            <div>
+                                <img id="qr2faImg" alt="2FA QR" width="200" height="200" style="border-radius:12px;background:#fff;padding:8px;">
+                                <p style="margin-top:8px;font-size:0.8rem;color:var(--text-muted);"><span data-i18n="admin.security.manual">Yoki qo'lda:</span> <code id="totpSecretText" style="user-select:all;"></code></p>
+                            </div>
+                            <div style="flex:1;min-width:220px;">
+                                <p data-i18n="admin.security.scan">Kodni ilovaga skanerlang va pastdagi maydonga kiriting:</p>
+                                <input type="text" id="totpCode" placeholder="6 raqamli kod" data-i18n-placeholder="admin.security.code" inputmode="numeric" maxlength="6" style="max-width:200px;">
+                                <button class="btn btn-success" onclick="enable2FA()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> <span data-i18n="admin.security.enable">Yoqish</span></button>
+                            </div>
+                        </div>
                     </div>
                     <div id="qr2faActions">
                         <button class="btn btn-primary" id="btn2faSetup" onclick="setup2FA()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="admin.security.setup">2FA sozlash</span></button>
@@ -920,6 +927,10 @@
             document.getElementById('qr2faImg').src = '/admin/api/2fa/setup?t=' + Date.now();
             document.getElementById('qr2faBox').style.display = 'block';
             document.getElementById('sec2faMsg').textContent = '';
+            // Secret matnini yuklash (qo'lda kiritish uchun)
+            fetch('/admin/api/2fa/secret').then(r => r.json()).then(d => {
+                document.getElementById('totpSecretText').textContent = d.secret || '';
+            });
         }
 
         function enable2FA() {

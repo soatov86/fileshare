@@ -400,6 +400,7 @@ func main() {
 	mux.HandleFunc("/admin/api/2fa/enable", handle2FAEnable)
 	mux.HandleFunc("/admin/api/2fa/disable", handle2FADisable)
 	mux.HandleFunc("/admin/api/2fa/status", handle2FAStatus)
+	mux.HandleFunc("/admin/api/2fa/secret", handle2FASecret)
 	mux.HandleFunc("/admin/api/search", handleAdminSearch)
 	mux.HandleFunc("/admin/api/ips", handleAdminIPs)
 	mux.HandleFunc("/admin/api/ip/", handleAdminIPAction)

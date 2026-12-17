@@ -124,6 +124,19 @@ func handle2FAStatus(w http.ResponseWriter, r *http.Request) {
 	jsonOut(w, map[string]interface{}{"enabled": u.TotpEnabled})
 }
 
+// handle2FASecret — joriy secret matni (qo'lda kiritish uchun, faqat setup bosqichida)
+func handle2FASecret(w http.ResponseWriter, r *http.Request) {
+	u := requireAdmin(w, r)
+	if u == nil {
+		return
+	}
+	if u.TotpEnabled {
+		jsonErrI18n(w, r, 403, "2fa_not_setup")
+		return
+	}
+	jsonOut(w, map[string]string{"secret": u.TotpSecret})
+}
+
 // verifyTotpForLogin — login oqimida 2FA tekshiruvi
 func verifyTotpForLogin(username, code string) bool {
 	u, err := db.GetUser(username)
