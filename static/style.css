@@ -1406,10 +1406,12 @@ footer a:hover {
     color: var(--text-muted);
 }
 
-/* Saqlash bari — doim qo'l ostida */
-/* Sticky bar ostida oxirgi qatorlar qolib ketmasligi uchun */
+/* Saqlash bari — doim qo'l ostida.
+   Pastda bo'sh joy qolmasligi uchun qo'shimcha padding yo'q:
+   bar sticky, sahifa oxiriga yetganda u o'z joyiga qaytadi va
+   oxirgi qatorni yopmaydi (konteynerning 12px padding-i yetadi). */
 #tab-settings {
-    padding-bottom: 56px;
+    padding-bottom: 0;
 }
 
 .settings-bar {
