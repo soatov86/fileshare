@@ -22,6 +22,7 @@ func handleAdminPage(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	tmpl.ExecuteTemplate(w, "admin.html", map[string]interface{}{"User": u})
 }
 

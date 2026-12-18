@@ -833,6 +833,123 @@ footer a:hover {
 
 .tabs-spacer { flex: 1; }
 
+/* ===== Admin sidebar layout ===== */
+.admin-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+.admin-sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 16px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--text-strong);
+    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.01em;
+}
+
+.sidebar-brand svg {
+    color: var(--accent-hover);
+    flex-shrink: 0;
+}
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 10px;
+    flex: 1;
+}
+
+.sidebar-nav .tab {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+    padding: 9px 12px;
+    font-size: 0.85rem;
+    border-radius: var(--radius-sm);
+}
+
+.sidebar-nav .tab svg {
+    flex-shrink: 0;
+    opacity: 0.8;
+}
+
+.sidebar-nav .tab.active svg {
+    opacity: 1;
+}
+
+.sidebar-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 10px;
+    border-top: 1px solid var(--border);
+}
+
+.sidebar-footer .tab {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 12px;
+    font-size: 0.85rem;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+}
+
+.sidebar-footer .tab svg {
+    flex-shrink: 0;
+    opacity: 0.8;
+}
+
+.admin-main {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Kichik ekranlarda sidebar yuqoriga o'tadi */
+@media (max-width: 900px) {
+    .admin-layout {
+        flex-direction: column;
+    }
+
+    .admin-sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .sidebar-footer {
+        flex-direction: row;
+    }
+}
+
 .tabs-title {
     font-size: 1.05rem;
     font-weight: 700;
