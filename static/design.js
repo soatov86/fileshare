@@ -7,11 +7,11 @@
 
     var KEY = 'fileshare-design';
     var STYLES = [
-        { id: 'navy',    label: { uz: 'Premium navy', ru: 'Премиум тёмно-синий', en: 'Premium navy' },   dot: 'linear-gradient(135deg,#0a1128 45%,#3b82f6 45%,#06b6d4)' },
-        { id: 'refined', label: { uz: 'Refined navy', ru: 'Благородный синий',   en: 'Refined navy' },   dot: 'linear-gradient(135deg,#131e40 45%,#5b9dff 45%,#22d3ee)' },
-        { id: 'soft',    label: { uz: 'Soft depth',   ru: 'Мягкая глубина',      en: 'Soft depth' },     dot: 'linear-gradient(135deg,#21242e 45%,#4f6df5 45%,#8b5cf6)' },
-        { id: 'dense',   label: { uz: 'Data dense',   ru: 'Плотный данные',      en: 'Data dense' },     dot: 'linear-gradient(135deg,#08090b 45%,#5e6ad2 45%,#8a8f98)' },
-        { id: 'glass',   label: { uz: 'Glass depth',  ru: 'Стекло',              en: 'Glass depth' },    dot: 'linear-gradient(135deg,#1a2450 45%,#60a5fa 45%,#c084fc)' }
+        { id: 'navy',    label: { uz: 'Premium navy', ru: 'Премиум тёмно-синий', en: 'Premium navy' },   dot: 'linear-gradient(90deg,#0a1128 0 34%,#3b82f6 34% 67%,#06b6d4 67%)' },
+        { id: 'refined', label: { uz: 'Refined navy', ru: 'Благородный синий',   en: 'Refined navy' },   dot: 'linear-gradient(90deg,#131e40 0 34%,#5b9dff 34% 67%,#22d3ee 67%)' },
+        { id: 'soft',    label: { uz: 'Soft depth',   ru: 'Мягкая глубина',      en: 'Soft depth' },     dot: 'linear-gradient(90deg,#21242e 0 34%,#4f6df5 34% 67%,#a78bfa 67%)' },
+        { id: 'dense',   label: { uz: 'Data dense',   ru: 'Плотный данные',      en: 'Data dense' },     dot: 'linear-gradient(90deg,#08090b 0 34%,#5e6ad2 34% 67%,#9aa0ad 67%)' },
+        { id: 'glass',   label: { uz: 'Glass depth',  ru: 'Стекло',              en: 'Glass depth' },    dot: 'linear-gradient(90deg,#1a2450 0 34%,#60a5fa 34% 67%,#c084fc 67%)' }
     ];
 
     function lang() {
