@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/static/designs.css?v=7">
     <script src="/static/theme.js?v=3"></script>
     <script src="/static/design.js?v=5"></script>
-    <script src="/static/i18n.js?v=35"></script>
+    <script src="/static/i18n.js?v=36"></script>
 </head>
 <body>
     <div class="container">
@@ -159,7 +159,7 @@
 
         // ===== Fayl versiyalari =====
         function showVersions(fileID) {
-            fetch('/api/file-versions/' + fileID)
+            fetch('/api/file-versions/' + encodeURIComponent(token) + '/' + fileID)
                 .then(r => r.json())
                 .then(versions => {
                     let modal = document.getElementById('versionsModal');

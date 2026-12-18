@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -20,6 +21,37 @@ var (
 	rateTable = map[string]*rateEntry{}
 )
 
+// limitRatePerHour va limitMaxTotalSize — ish vaqtida o'zgartiriladigan
+// chegaralar. Admin panel sozlamalari DB'ga yozilgan, lekin hech qayerda
+// o'qilmagan (faqat env'dagi cfg qiymati ishlatilgan) — ya'ni panel'dagi
+// "Rate limit" va "Umumiy kvota" maydonlari ta'sir qilmagan. Endi ular
+// DB'dan yuklanadi; atomic — sozlamani saqlash vaqtida boshqa goroutine
+// o'qishi mumkin (data race).
+var (
+	limitRatePerHour  atomic.Int64
+	limitMaxTotalSize atomic.Int64
+)
+
+// loadRuntimeSettings — DB'dagi chegaralarni ishlatiladigan qiymatlarga
+// ko'chiradi. Xizmat startida va sozlamalar saqlanganda chaqiriladi.
+// Noto'g'ri (0 yoki manfiy) qiymat env boshlang'ichiga qaytadi.
+func loadRuntimeSettings() {
+	r := parseInt64(db.GetSetting("rate_limit"))
+	if r <= 0 {
+		r = int64(cfg.RateLimit)
+	}
+	if r > 1_000_000 {
+		r = 1_000_000
+	}
+	limitRatePerHour.Store(r)
+
+	t := parseInt64(db.GetSetting("max_total_size"))
+	if t <= 0 {
+		t = cfg.MaxTotalSize
+	}
+	limitMaxTotalSize.Store(t)
+}
+
 func rateLimitOK(ip string) bool {
 	rateMu.Lock()
 	defer rateMu.Unlock()
@@ -30,7 +62,7 @@ func rateLimitOK(ip string) bool {
 		return true
 	}
 	e.count++
-	return e.count <= cfg.RateLimit
+	return e.count <= int(limitRatePerHour.Load())
 }
 
 // rateLimitCheck — umumiy rate limiter (turli endpointlar uchun)

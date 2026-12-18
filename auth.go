@@ -57,6 +57,20 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		username := r.FormValue("username")
 		password := r.FormValue("password")
 
+		// Brute-force himoyasi: IP + login bo'yicha 5 ta noto'g'ri urinish
+		// → 15 daqiqa blok (loginlimit.go). Avval bu funksiyalar yozilgan
+		// bo'lib, hech qayerda chaqirilmagan — blok umuman ishlamagan.
+		ip := clientIP(r)
+		if blocked, waitLeft := isLoginBlocked(ip, username); blocked {
+			// Audit yozuvi recordFailedLogin'da allaqachon bor — bu yerda
+			// takror yozsak, blok davridagi har bir urinish jurnalni to'ldiradi
+			renderTmpl(w, "login.html", map[string]interface{}{
+				"Error":      i18nErr(r, "login_blocked") + " (" + formatRemaining(waitLeft) + ")",
+				"RegEnabled": db.GetSetting("registration_enabled") != "0",
+			})
+			return
+		}
+
 		var u *UserRecord
 		var err error
 
@@ -180,7 +194,8 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if err != nil {
-			db.AddAudit(username, "login_failed", "", clientIP(r))
+			recordFailedLogin(ip, username)
+			db.AddAudit(username, "login_failed", "", ip)
 			renderTmpl(w, "login.html", map[string]interface{}{"Error": i18nErr(r, "login_wrong"), "RegEnabled": db.GetSetting("registration_enabled") != "0"})
 			return
 		}
@@ -198,7 +213,9 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if !verifyTotpForLogin(u.Username, totpCode) {
-				db.AddAudit(u.Username, "login_failed", "2fa kod noto'g'ri", clientIP(r))
+				// 2FA kodini taxmin qilish ham urinishlar hisobiga kiradi
+				recordFailedLogin(ip, username)
+				db.AddAudit(u.Username, "login_failed", "2fa kod noto'g'ri", ip)
 				renderTmpl(w, "login.html", map[string]interface{}{
 					"Show2FA":    true,
 					"Username":   u.Username,
@@ -209,10 +226,13 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		// Muvaffaqiyatli kirish — urinishlar hisoblagichi tozalanadi
+		clearLoginAttempts(ip, username)
+
 		// Yangi sessiya tokeni yaratish
 		sessionToken := randomToken() + randomToken()
 		db.CreateSession(u.Username, sessionToken)
-		db.AddAudit(u.Username, "login", "", clientIP(r))
+		db.AddAudit(u.Username, "login", "", ip)
 		http.SetCookie(w, &http.Cookie{Name: "session_token", Value: sessionToken, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 86400 * 7})
 		http.Redirect(w, r, "/dashboard", 302)
 		return

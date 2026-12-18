@@ -296,9 +296,12 @@ func handleTelegramAdmin(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case r.Method == "GET" && rest == "":
-		// Sozlamalarni olish
+		// Sozlamalarni olish. Bot tokeni TOLIQ qaytarilmaydi: bu javob
+		// brauzerda ko'rinadi (DevTools, kesh, ekran). Faqat oxirgi 4 ta
+		// belgi — tanish uchun yetarli; saqlashda maydon bo'sh qolsa,
+		// eski token o'zgarmaydi (POST save `v != ""` ni tekshiradi).
 		jsonOut(w, map[string]string{
-			"token":   db.GetSetting("tg_token"),
+			"token":   maskSecret(db.GetSetting("tg_token")),
 			"chat_id": db.GetSetting("tg_chat_id"),
 			"enabled": db.GetSetting("tg_enabled"),
 			"lang":    db.GetSetting("tg_lang"),

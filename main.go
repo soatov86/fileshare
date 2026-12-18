@@ -95,7 +95,22 @@ func main() {
 	mux := http.NewServeMux()
 	registerRoutes(mux)
 
+	// Admin panel sozlamalaridagi chegaralarni ishlatiladigan qiymatlarga
+	// yuklaymiz (rate_limit, max_total_size)
+	loadRuntimeSettings()
+
 	go cleanupExpired()
+	// Telegram orqali muddat ogohlantirishlari (soatiga bir marta).
+	// Avval bu funksiya umuman chaqirilmagan — ogohlantirishlar bormagan.
+	// panic bo'lsa servis o'lmasligi uchun recover bilan o'raymiz.
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("⚠ expiryChecker panic: %v", r)
+			}
+		}()
+		startExpiryChecker()
+	}()
 
 	log.Printf("🚀 FileShare: http://0.0.0.0:%s", cfg.Port)
 	log.Printf("📁 Data: %s | DB: %s | Max fayl: %s | Rate: %d/soat",
@@ -171,9 +186,9 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Jami hajm tekshiruvi
+	// Jami hajm tekshiruvi (chegara — admin panel sozlamasidan, loadRuntimeSettings)
 	stats, _ := db.GetStats()
-	if stats["total_size"]+cfg.MaxFileSize > cfg.MaxTotalSize {
+	if stats["total_size"]+cfg.MaxFileSize > limitMaxTotalSize.Load() {
 		jsonErrI18n(w, r, 507, "disk_full")
 		return
 	}

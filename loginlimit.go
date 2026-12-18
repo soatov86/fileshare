@@ -74,9 +74,16 @@ func clearLoginAttempts(ip, username string) {
 
 // formatRemaining — qolgan vaqtni o'qishga qulay qilish
 func formatRemaining(d time.Duration) string {
+	if d <= 0 {
+		return "0 daqiqa"
+	}
 	m := int(d.Minutes()) + 1
 	if m >= 60 {
-		return fmt.Sprintf("%d daqiqa", m)
+		h := m / 60
+		if rem := m % 60; rem > 0 {
+			return fmt.Sprintf("%d soat %d daqiqa", h, rem)
+		}
+		return fmt.Sprintf("%d soat", h)
 	}
 	return fmt.Sprintf("%d daqiqa", m)
 }

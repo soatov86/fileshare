@@ -190,8 +190,9 @@ func handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" {
 		jsonOut(w, map[string]string{
 			"max_file_size":        strconv.FormatInt(cfg.MaxFileSize, 10),
-			"max_total_size":       strconv.FormatInt(cfg.MaxTotalSize, 10),
-			"rate_limit":           strconv.Itoa(cfg.RateLimit),
+			// Panelda AMALDAGI qiymat ko'rsatiladi (env emas, DB'dan yuklangan)
+			"max_total_size":       strconv.FormatInt(limitMaxTotalSize.Load(), 10),
+			"rate_limit":           strconv.FormatInt(limitRatePerHour.Load(), 10),
 			"img_quality":          getImgSetting("img_quality", "82"),
 			"img_max_dim":          getImgSetting("img_max_dim", "2560"),
 			"img_threshold":        getImgSetting("img_threshold", "100"),
@@ -250,6 +251,8 @@ func handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 	if r.FormValue("ldap_user_domain") != "" {
 		db.SetSetting("ldap_user_domain", r.FormValue("ldap_user_domain"))
 	}
+	// Yangi chegaralar darhol kuchga kirishi uchun qayta yuklanadi
+	loadRuntimeSettings()
 	db.AddAudit("admin", "settings_update", "", clientIP(r))
 	jsonOut(w, map[string]bool{"ok": true})
 }
@@ -516,27 +519,48 @@ func handleServerStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleFileVersions — fayl versiyalarini JSON qaytaradi.
-// IDOR: versiyalar fayl nomini va izohni qaytaradi — ular faqat fayl
-// egasiga (yoki admin) ko'rsatiladi.
+// Manzil: /api/file-versions/{token}/{fileID}
+//
+// Ruxsat modeli /api/file-info bilan bir xil: havola tokeni qo'shiladi va
+// fayl o'sha share ichida ekanligi tekshiriladi. Bu kerak, chunki versiyalar
+// ro'yxati fayl nomini va izohni qaytaradi — token'siz faqat ID bo'yicha
+// so'rov boshqa fayllarni ochib berardi (IDOR). Token berilgan holda esa
+// havola egasining ruxsati (muddat, limit, parol) hisobga olinadi va
+// anonim havola oluvchi ham o'z havolasi doirasida ko'rishi mumkin.
 func handleFileVersions(w http.ResponseWriter, r *http.Request) {
-	u := requireLogin(w, r)
-	if u == nil {
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/file-versions/"), "/")
+	if len(parts) < 2 {
+		jsonErrI18n(w, r, 400, "bad_id")
 		return
 	}
-	fileID, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/file-versions/"), 10, 64)
+	share, err := db.GetShareByToken(parts[0])
+	if err != nil {
+		jsonErrI18n(w, r, 404, "not_found")
+		return
+	}
+	if isExpired(*share) || isLimitReached(*share) {
+		jsonErrI18n(w, r, 403, "not_available")
+		return
+	}
+	if share.HasPassword {
+		if cookie, cerr := r.Cookie("verified_" + parts[0]); cerr != nil || cookie.Value != "yes" {
+			jsonErrI18n(w, r, 401, "password_required")
+			return
+		}
+	}
+	fileID, err := strconv.ParseInt(parts[1], 10, 64)
 	if err != nil {
 		jsonErrI18n(w, r, 400, "bad_id")
 		return
 	}
-	owner, err := db.GetFileOwnerID(fileID)
-	if err != nil {
+	// Fayl aynan shu share'da bo'lishi shart
+	f, err := db.GetFile(fileID)
+	if err != nil || f.ShareID != share.ID {
 		jsonErrI18n(w, r, 404, "file_not_found")
 		return
 	}
-	if owner != u.ID && !u.IsAdmin {
-		jsonErrI18n(w, r, 403, "forbidden")
-		return
-	}
+	// Bosh versiyani (parent) ham shu share ichidan tekshiramiz: versiyalar
+	// ro'yxati parent bo'yicha qaytariladi
 	versions, err := db.GetFileVersions(fileID)
 	if err != nil {
 		jsonErrI18n(w, r, 404, "file_not_found")

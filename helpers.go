@@ -14,6 +14,18 @@ import (
 
 // ---------- Formatlash yordamchilari ----------
 
+// maskSecret — maxfiy qiymatni qisman ko'rsatish (masalan bot tokeni).
+// To'liq qiymat brauzerga berilmaydi; oxirgi 4 ta belgi qoladi.
+func maskSecret(s string) string {
+	if s == "" {
+		return ""
+	}
+	if len(s) <= 4 {
+		return "••••"
+	}
+	return "••••" + s[len(s)-4:]
+}
+
 // safePreviewContentType — preview (?raw=1) uchun Content-Type.
 // Kirish nuqtasi: MIME DB'dan keladi va uni yuklagan kishi tanlaydi
 // (http.DetectContentType + Content-Type header + kengaytma). Shuning uchun
@@ -203,6 +215,7 @@ var errMessages = map[string][3]string{
 	"no_permission":        {"Admin huquqi yo'q", "Нет прав администратора", "No admin permission"},
 	"method_not_allowed":   {"Method not allowed", "Метод не разрешён", "Method not allowed"},
 	"forbidden":            {"Ruxsat yo'q", "Нет доступа", "Forbidden"},
+	"login_blocked":        {"Juda ko'p urinish — kutib turing", "Слишком много попыток — подождите", "Too many attempts — please wait"},
 	"rate_limited":         {"Juda ko'p yuklash — 1 soatdan keyin urinib ko'ring", "Слишком много загрузок — попробуйте через час", "Too many uploads — try again in an hour"},
 		"login_too_many":       {"Juda ko'p urinish — 5 daqiqadan keyin qayta urinib ko'ring", "Слишком много попыток — попробуйте через 5 минут", "Too many attempts — try again in 5 minutes"},
 		"too_many_requests":    {"Juda ko'p so'rov — biroz kutib turing", "Слишком много запросов — подождите немного", "Too many requests — please wait"},

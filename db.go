@@ -29,18 +29,34 @@ func getEncryptionKey() []byte {
 			return b
 		}
 	}
-	// 2. DB papkasidagi .enc_key fayli
+	// 2. DB fayli yotgan papkadagi .enc_key fayli.
+	//    Avval yo'li nisbiy edi ("fileshare.db.enc_key") — xizmat boshqa
+	//    papkadan ishga tushsa kalit topilmay, YANGI kalit yaratilardi va
+	//    shifrlangan LDAP paroli/TOTP secret'i ochib bo'lmay qolardi.
 	keyPath := "fileshare.db.enc_key"
+	if dbPath := os.Getenv("DB_PATH"); dbPath != "" {
+		keyPath = dbPath + ".enc_key"
+	}
 	if data, err := os.ReadFile(keyPath); err == nil {
-		b, err := hex.DecodeString(string(data))
+		b, err := hex.DecodeString(strings.TrimSpace(string(data)))
 		if err == nil && len(b) == 32 {
 			return b
 		}
+		// Fayl bor lekin buzilgan/ noto'g'ri uzunlikda — ESKI qiymatni
+		// yozib yubormaslik uchun ogohlantiramiz (yangi kalit eski
+		// shifrlangan ma'lumotni ocholmaydi).
+		log.Printf("⚠ %s o'qildi, ammo kalit yaroqsiz (%d bayt kutilgan 32) — yangi kalit yaratiladi, eski shifrlangan qiymatlar ochilmaydi", keyPath, len(b))
+	} else if !os.IsNotExist(err) {
+		log.Printf("⚠ %s o'qib bo'lmadi: %v", keyPath, err)
 	}
 	// 3. Yangi kalit yaratish va saqlash
 	b := make([]byte, 32)
-	rand.Read(b)
-	os.WriteFile(keyPath, []byte(hex.EncodeToString(b)), 0600)
+	if _, err := rand.Read(b); err != nil {
+		log.Printf("⚠ Shifrlash kaliti yaratib bo'lmadi: %v", err)
+	}
+	if err := os.WriteFile(keyPath, []byte(hex.EncodeToString(b)), 0600); err != nil {
+		log.Printf("⚠ Shifrlash kaliti %s ga saqlanmadi: %v — kalit faqat xotirada, restart'dan keyin shifrlangan qiymatlar yo'qoladi", keyPath, err)
+	}
 	return b
 }
 
@@ -401,10 +417,25 @@ func (db *DB) GetUserByUsername(username string) (*UserRecord, error) {
 }
 
 // GetSessionUser — token bo'yicha username topish
+// sessionMaxAge — sessiyaning maksimal umri. Cookie ham shu muddatga
+// o'rnatilgan (auth.go). Avval bu yerda umr umuman tekshirilmastan token
+// qabul qilingan: brauzer cookie'ni 7 kundan keyin yubormasa ham, DB'dagi
+// yozuv 30 kun tozalangan, ya'ni o'g'irlangan token 30 kun ishlagan.
+const sessionMaxAge = 7 * 24 * time.Hour
+
 func (db *DB) GetSessionUser(token string) (string, bool) {
 	var username string
-	err := db.conn.QueryRow("SELECT username FROM sessions WHERE token = ?", token).Scan(&username)
+	// Muddat SQL tomonida tekshiriladi: created_at CURRENT_TIMESTAMP bilan
+	// yozilgan, demak datetime('now') bilan bir xil shkala (UTC). Go
+	// tomonida solishtirish server soat zonasiga bog'liq bo'lib qolardi.
+	err := db.conn.QueryRow(
+		`SELECT username FROM sessions
+		 WHERE token = ? AND created_at >= datetime('now', ?)`,
+		token, fmt.Sprintf("-%d days", int(sessionMaxAge.Hours()/24))).
+		Scan(&username)
 	if err != nil {
+		// Eskirgan yozuvni ham o'chiramiz (topilmasa — xato emas)
+		db.conn.Exec("DELETE FROM sessions WHERE token = ?", token)
 		return "", false
 	}
 	return username, true
@@ -501,6 +532,13 @@ func (db *DB) GetAllUsers() ([]UserRecord, error) {
 }
 
 func (db *DB) DeleteUser(id int64) error {
+	// Sessiyalarni ham o'chirish kerak: aks holda o'chirilgan foydalanuvchining
+	// cookie'si (username bo'yicha tekshirilgani uchun) qayta ro'yxatdan
+	// o'tgan xuddi shu nomli yangi akkauntga kirib qolishi mumkin.
+	var username string
+	if err := db.conn.QueryRow("SELECT username FROM users WHERE id = ?", id).Scan(&username); err == nil {
+		db.conn.Exec("DELETE FROM sessions WHERE username = ?", username)
+	}
 	_, err := db.conn.Exec("DELETE FROM users WHERE id = ?", id)
 	return err
 }
