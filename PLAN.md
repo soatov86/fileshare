@@ -86,7 +86,7 @@ fileshare/
 - `PORT` — server port (default: 8080)
 - `DATA_DIR` — fayl saqlash joyi (default: ./data)
 - `DB_PATH` — SQLite yo'li (default: ./fileshare.db)
-- `ADMIN_PASSWORD` — admin parol (default: random generatsiya qilinadi)
+- `ADMIN_PASSWORD` — admin parol (faqat birinchi ishga tushishda; default: `admin123`, README.mdga qarang)
 - `MAX_FILE_SIZE` — maksimal fayl hajmi (default: 2GB)
 - `BASE_URL` — tashqi URL (default: http://localhost:8080)
 

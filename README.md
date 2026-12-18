@@ -35,7 +35,36 @@ CGO_ENABLED=0 go build -o fileshare .
 ./fileshare
 ```
 
-## Sozlamalar (admin panel → Настройки)
+## Birinchi kirish
+
+Birinchi ishga tushishda `admin` akkaunti avtomatik yaratiladi:
+
+| Login | Parol |
+|---|---|
+| `admin` | `admin123` |
+
+**Birinchi kirishdan keyin parolni albatta almashtiring** — bu parol ochiq
+manbada va shu faylda yozilgan. Ikki usul:
+
+1. **Admin panel** → *Foydalanuvchilar* → qatordagi 🔒 tugmasi.
+   Parol almashtirilsa, foydalanuvchining barcha sessiyalari bekor qilinadi.
+2. **CLI** (parol argumentda ko'rinmasligi uchun stdin'dan o'qiladi):
+
+```bash
+printf 'YangiKuchliParol' | ./fileshare -set-password admin
+```
+
+### Boshqa sozlamalar bilan birga ishga tushirish
+
+```bash
+ADMIN_PASSWORD='OZ_KUCHLI_PAROLINGIZ' ./fileshare
+```
+
+`ADMIN_PASSWORD` faqat **birinchi** ishga tushishda (akkountlar bo'sh bo'lsa)
+qo'llaniladi; akkaunt yaratilgandan keyin u e'tiborsiz qoldiriladi va log'da
+ogohlantirish chiqadi — uni systemd unit faylida ochiq holda qoldirmang.
+
+## Sozlamalar (admin panel → Sozlamalar)
 
 - Umumiy: disk hajmi, rate limit, ro'yxatdan o'tish, antivirus
 - LDAP: URL, Base DN, Bind DN, parol, domen

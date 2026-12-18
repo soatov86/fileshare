@@ -1,8 +1,6 @@
 ﻿package main
 
 import (
-	crypto_rand "crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"html/template"
 	"io"
@@ -176,35 +174,45 @@ func setPasswordCLI() {
 	fmt.Printf("OK: %s paroli o'rnatildi, %d ta sessiya bekor qilindi\n", username, n)
 }
 
+// defaultAdminPassword — birinchi ishga tushishdagi boshlang'ich admin paroli.
+//
+// Bu tanlangan yechim, unutilgan parol tufayli o'z panelingizdan chiqib
+// qolmaslik uchun: GitHub'dan olgan kishi admin/admin123 bilan kiradi va
+// keyin panelda (Foydalanuvchilar → 🔒) yoki CLI orqali almashtiradi.
+// Shu sababli parol log'ga va faylga ham yozilmaydi — u hujjatda ochiq.
+//
+// XAVFSIZLIK TALABI: bu parol faqat BIRINCHI kirish uchun. Panelga kirgan
+// zahoti almashtirilishi shart; tashqi tarmoqqa chiqariladigan o'rnatishda
+// ADMIN_PASSWORD env bilan boshdan kuchli parol qo'yilishi kerak.
+const defaultAdminPassword = "admin123"
+
 func seedAdmin() {
-	// ADMIN_PASSWORD faqat BIRINCHI ishga tushishda (akkauntlar bo'sh)
-	// ishlatiladi. Akkaunt yaratilgandan keyin u o'zgarishsiz qoladi va
-	// unit faylda ochiq turishi xavf tug'diradi — shuning uchun ogohlantiramiz.
-	if pw := getEnv("ADMIN_PASSWORD", ""); pw != "" && len(pw) < 12 {
-		log.Printf("⚠ ADMIN_PASSWORD zaif (%d belgi) — uni systemd unit'dan olib tashlang va \"fileshare -set-password admin\" bilan almashtiring", len(pw))
-	}
 	users, _ := db.GetAllUsers()
-	if len(users) == 0 {
-		adminPW := getEnv("ADMIN_PASSWORD", "")
-		if adminPW == "" {
-			// Parol berilmagan — random parol yaratish va log'ga yozish
-			b := make([]byte, 12)
-			crypto_rand.Read(b)
-			adminPW = hex.EncodeToString(b)
-			// Parol JURNALGA yozilmaydi (journalctl orqali ham o'qish mumkin
-			// edi). Faqat 0600 huquqli faylga yoziladi; admin uni o'qib,
-			// keyin o'chirib tashlashi yoki ADMIN_PASSWORD env belgilashi kerak.
-			pwFile := filepath.Join(cfg.DataDir, "admin-initial-password.txt")
-			if err := os.WriteFile(pwFile, []byte(adminPW+"\n"), 0600); err != nil {
-				log.Printf("⚠ ADMIN_PASSWORD berilmagan va boshlang'ich parol fayliga yozib bo'lmadi: %v", err)
-			} else {
-				log.Printf("⚠ ADMIN_PASSWORD berilmagan — boshlang'ich parol: %s (bir marta o'qing, so'ng o'chiring yoki ADMIN_PASSWORD env belgilang)", pwFile)
-			}
+	if len(users) > 0 {
+		// Akkauntlar allaqachon mavjud — ADMIN_PASSWORD keyingi restartlarda
+		// o'zgarishsiz qoladi va unit faylda ochiq turishi xavf tug'diradi.
+		if pw := getEnv("ADMIN_PASSWORD", ""); pw != "" {
+			log.Printf("⚠ ADMIN_PASSWORD berilgan, ammo akkauntlar allaqachon mavjud — u e'tiborsiz qoldirildi. Uni systemd unit'dan olib tashlang.")
 		}
-		db.CreateUser("admin", adminPW, true)
-		if getEnv("ADMIN_PASSWORD", "") != "" {
-			log.Printf("👤 Admin yaratildi: admin / (ADMIN_PASSWORD env)")
-		}
+		return
+	}
+
+	adminPW := getEnv("ADMIN_PASSWORD", "")
+	usedDefault := adminPW == ""
+	if usedDefault {
+		adminPW = defaultAdminPassword
+	}
+	if _, err := db.CreateUser("admin", adminPW, true); err != nil {
+		log.Printf("⚠ Admin akkaunt yaratib bo'lmadi: %v", err)
+		return
+	}
+	switch {
+	case usedDefault:
+		log.Printf("👤 Admin yaratildi: admin / (boshlang'ich parol README.md'da) — BIRINCHI KIRISHDAN KEYIN ALMASHTIRING")
+	case len(adminPW) < 8:
+		log.Printf("⚠ ADMIN_PASSWORD juda qisqa (%d belgi) — kamida 8 belgi bo'lishi kerak", len(adminPW))
+	default:
+		log.Printf("👤 Admin yaratildi: admin / (ADMIN_PASSWORD env)")
 	}
 }
 
