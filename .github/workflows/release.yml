@@ -27,7 +27,10 @@ jobs:
         run: CGO_ENABLED=0 go build -ldflags "-s -w" -o fileshare .
 
       - name: Create release archive
-        run: tar -czf fileshare-linux-amd64.tar.gz fileshare README.md
+        # deploy/ papkasi majburiy: README'dagi zaxira bo'limi
+        # "sudo cp deploy/fileshare-backup.{service,timer} /etc/systemd/system/"
+        # ko'rsatmasiga tayanadi - arxivda bo'lmasa u buyruq ishlamaydi.
+        run: tar -czf fileshare-linux-amd64.tar.gz fileshare README.md deploy
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
