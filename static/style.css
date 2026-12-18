@@ -2503,3 +2503,10 @@ body.sidebar-collapsed .sidebar-toggle {
     body.sidebar-open .sidebar-toggle .ic-collapse { display: none; }
     body.sidebar-open .sidebar-toggle .ic-expand { display: none; }
 }
+
+/* "Yopish" (X) ikonkasi FAQAT mobil, panel ochilganda ko'rinadi.
+   Bu qoida @media tashqarisida bo'lishi kerak — aks holda keng ekranda
+   u ko'rinib, yig'ish tugmasida ikkita belgi chiqadi. */
+.sidebar-toggle .ic-close {
+    display: none;
+}
