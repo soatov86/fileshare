@@ -1302,9 +1302,23 @@ footer a:hover {
 
 .srow .sv input[type="number"],
 .srow .sv input[type="text"],
-.srow .sv input[type="password"] {
+.srow .sv input[type="password"],
+.srow .sv select {
     width: 100%;
     max-width: 460px;
+    padding: 10px 13px;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 0.9rem;
+    color: var(--text-strong);
+    font-family: inherit;
+}
+
+.srow .sv select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .srow .sv .w-sm { max-width: 170px; }
@@ -1451,6 +1465,53 @@ footer a:hover {
 #settingsMsg {
     color: var(--success);
     font-weight: 600;
+}
+
+/* ===== Telegram bo'limi (V1 qatorli joylashuv) ===== */
+/* .settings-form eski 2 ustunli grid — bu bo'limda bloklar ustunlarga
+   bo'linib ketmasligi uchun oddiy oqimga (block) o'tkazamiz */
+#tab-telegram .settings-form {
+    display: block;
+    max-width: 900px;
+}
+
+/* Bu bo'limda bar oxirgi element — sticky shart emas */
+#tab-telegram .settings-bar {
+    position: static;
+    box-shadow: none;
+}
+
+.tg-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.tg-desc {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin: 0;
+}
+
+#tgMsg {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.tg-help {
+    margin-top: 14px;
+    color: var(--text-muted);
+    font-size: 0.84rem;
+}
+
+.tg-help summary { cursor: pointer; }
+
+.tg-help ol {
+    margin: 9px 0 0 20px;
+    line-height: 1.6;
 }
 
 /* ===== Server status ===== */
