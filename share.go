@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"archive/zip"
@@ -23,11 +23,11 @@ func handleSharePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isExpired(*share) {
-		tmpl.ExecuteTemplate(w, "expired.html", nil)
+		renderTmpl(w, "expired.html", nil)
 		return
 	}
 	if isLimitReached(*share) {
-		tmpl.ExecuteTemplate(w, "limit.html", nil)
+		renderTmpl(w, "limit.html", nil)
 		return
 	}
 
@@ -44,7 +44,7 @@ func handleSharePage(w http.ResponseWriter, r *http.Request) {
 		"Token":       token,
 		"Expires":     formatTime(share.ExpiresAt),
 	}
-	tmpl.ExecuteTemplate(w, "share.html", data)
+	renderTmpl(w, "share.html", data)
 }
 
 func handleVerifyPassword(w http.ResponseWriter, r *http.Request) {
@@ -208,7 +208,7 @@ func handlePreview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Serve the preview HTML page
-	tmpl.ExecuteTemplate(w, "preview.html", map[string]interface{}{"User": nil})
+	renderTmpl(w, "preview.html", map[string]interface{}{"User": nil})
 }
 
 // ---------- Foydalanuvchi paneli ----------
@@ -218,7 +218,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
-	tmpl.ExecuteTemplate(w, "dashboard.html", map[string]interface{}{"User": u})
+	renderTmpl(w, "dashboard.html", map[string]interface{}{"User": u})
 }
 
 func handleMyShares(w http.ResponseWriter, r *http.Request) {

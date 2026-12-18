@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"encoding/json"
@@ -136,6 +136,14 @@ func i18nErr(r *http.Request, key string) string {
 		return key
 	}
 	return msgs[detectLang(r)]
+}
+
+// renderTmpl — shablonni Content-Type: text/html bilan chiqaradi.
+// Go ExecuteTemplate oldidan header o'rnatilmasa, birinchi baytlardan
+// sniff qilib text/plain yuboradi — brauzer HTML'ni xom matn ko'rsatadi.
+func renderTmpl(w http.ResponseWriter, name string, data interface{}) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	tmpl.ExecuteTemplate(w, name, data)
 }
 
 // jsonErrI18n — Accept-Language'ga qarab JSON xato

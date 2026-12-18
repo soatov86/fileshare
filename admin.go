@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"encoding/json"
@@ -23,7 +23,7 @@ func handleAdminPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	tmpl.ExecuteTemplate(w, "admin.html", map[string]interface{}{"User": u})
+	renderTmpl(w, "admin.html", map[string]interface{}{"User": u})
 }
 
 func handleAdminFiles(w http.ResponseWriter, r *http.Request) {

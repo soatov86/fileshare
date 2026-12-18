@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	crypto_rand "crypto/rand"
@@ -149,7 +149,7 @@ func handleUploadPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := map[string]interface{}{"User": getSessionUser(r), "RegEnabled": db.GetSetting("registration_enabled") != "0"}
-	tmpl.ExecuteTemplate(w, "index.html", data)
+	renderTmpl(w, "index.html", data)
 }
 
 func handleUpload(w http.ResponseWriter, r *http.Request) {

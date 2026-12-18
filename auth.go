@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"log"
@@ -180,7 +180,7 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 
 		if err != nil {
 			db.AddAudit(username, "login_failed", "", clientIP(r))
-			tmpl.ExecuteTemplate(w, "login.html", map[string]interface{}{"Error": i18nErr(r, "login_wrong"), "RegEnabled": db.GetSetting("registration_enabled") != "0"})
+			renderTmpl(w, "login.html", map[string]interface{}{"Error": i18nErr(r, "login_wrong"), "RegEnabled": db.GetSetting("registration_enabled") != "0"})
 			return
 		}
 
@@ -189,7 +189,7 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 			totpCode := r.FormValue("totp_code")
 			if totpCode == "" {
 				// Kod kiritilmagan — 2FA sahifasini ko'rsatish
-				tmpl.ExecuteTemplate(w, "login.html", map[string]interface{}{
+				renderTmpl(w, "login.html", map[string]interface{}{
 					"Show2FA":    true,
 					"Username":   u.Username,
 					"RegEnabled": db.GetSetting("registration_enabled") != "0",
@@ -198,7 +198,7 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 			}
 			if !verifyTotpForLogin(u.Username, totpCode) {
 				db.AddAudit(u.Username, "login_failed", "2fa kod noto'g'ri", clientIP(r))
-				tmpl.ExecuteTemplate(w, "login.html", map[string]interface{}{
+				renderTmpl(w, "login.html", map[string]interface{}{
 					"Show2FA":    true,
 					"Username":   u.Username,
 					"Error":      i18nErr(r, "2fa_bad_code"),
@@ -216,29 +216,29 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/dashboard", 302)
 		return
 	}
-	tmpl.ExecuteTemplate(w, "login.html", map[string]interface{}{"RegEnabled": db.GetSetting("registration_enabled") != "0"})
+	renderTmpl(w, "login.html", map[string]interface{}{"RegEnabled": db.GetSetting("registration_enabled") != "0"})
 }
 
 func handleRegisterPage(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
 		if db.GetSetting("registration_enabled") == "0" {
-			tmpl.ExecuteTemplate(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_disabled")})
+			renderTmpl(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_disabled")})
 			return
 		}
 		username := r.FormValue("username")
 		password := r.FormValue("password")
 		if len(username) < 3 || len(password) < 4 {
-			tmpl.ExecuteTemplate(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_short")})
+			renderTmpl(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_short")})
 			return
 		}
 		// Username validatsiyasi — faqat harf, raqam, . _ - (XSS/injection himoyasi)
 		if !regexp.MustCompile(`^[a-zA-Z0-9._-]{3,64}$`).MatchString(username) {
-			tmpl.ExecuteTemplate(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_invalid_username")})
+			renderTmpl(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_invalid_username")})
 			return
 		}
 		_, err := db.CreateUser(username, password, false)
 		if err != nil {
-			tmpl.ExecuteTemplate(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_taken")})
+			renderTmpl(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_taken")})
 			return
 		}
 		db.AddAudit(username, "register", "", clientIP(r))
@@ -246,10 +246,10 @@ func handleRegisterPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if db.GetSetting("registration_enabled") == "0" {
-		tmpl.ExecuteTemplate(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_disabled")})
+		renderTmpl(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_disabled")})
 		return
 	}
-	tmpl.ExecuteTemplate(w, "register.html", nil)
+	renderTmpl(w, "register.html", nil)
 }
 
 func handleLogout(w http.ResponseWriter, r *http.Request) {
