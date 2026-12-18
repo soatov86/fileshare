@@ -118,6 +118,8 @@ select:focus-visible {
     --bg: #080e22;
     --bg-elevated: #121d3e;
     --bg-sidebar: #0a1229;
+    --thead-bg: #121d3e;
+    --thead-border: #1e2d55;
     --border: #1e2d55;
     --border-soft: #182548;
     --accent: #3b82f6;
@@ -139,6 +141,8 @@ select:focus-visible {
     --bg: #f1f5fc;
     --bg-elevated: #ffffff;
     --bg-sidebar: #ffffff;
+    --thead-bg: #ffffff;
+    --thead-border: #dce7f7;
     --border: #dce7f7;
     --border-soft: #e9eff9;
     --accent: #2563eb;
@@ -228,6 +232,8 @@ select:focus-visible {
     --bg: #16181f;
     --bg-elevated: #21242e;
     --bg-sidebar: #1b1e26;
+    --thead-bg: #21242e;
+    --thead-border: #2b2f3b;
     --border: #2b2f3b;
     --border-soft: #262a34;
     --accent: #5b78f6;
@@ -252,6 +258,8 @@ select:focus-visible {
     --bg: #f3f4f8;
     --bg-elevated: #ffffff;
     --bg-sidebar: #fbfbfd;
+    --thead-bg: #ffffff;
+    --thead-border: #e7e8ef;
     --border: #e7e8ef;
     --border-soft: #eef0f5;
     --accent: #4f6df5;
@@ -334,6 +342,8 @@ select:focus-visible {
     --bg: #08090b;
     --bg-elevated: #101114;
     --bg-sidebar: #08090b;
+    --thead-bg: #101114;
+    --thead-border: #1c1f24;
     --border: #1c1f24;
     --border-soft: #171a1e;
     --accent: #5e6ad2;
@@ -358,6 +368,8 @@ select:focus-visible {
     --bg: #fcfcfd;
     --bg-elevated: #ffffff;
     --bg-sidebar: #fafafb;
+    --thead-bg: #ffffff;
+    --thead-border: #e6e7ea;
     --border: #e6e7ea;
     --border-soft: #eef0f2;
     --accent: #5e6ad2;
@@ -520,6 +532,10 @@ select:focus-visible {
     --bg: #0d1128;
     --bg-elevated: rgba(255, 255, 255, 0.055);
     --bg-sidebar: rgba(255, 255, 255, 0.035);
+    /* Shisha dizaynda fon shaffof — sarlavha uchun kompozitsiyaga teng
+       QATIQ rang beriladi, aks holda qatorlar ostidan ko'rinadi */
+    --thead-bg: #1a1e34;
+    --thead-border: rgba(255, 255, 255, 0.1);
     --border: rgba(255, 255, 255, 0.1);
     --border-soft: rgba(255, 255, 255, 0.06);
     --accent: #60a5fa;
@@ -544,6 +560,8 @@ select:focus-visible {
     --bg: #eef2fb;
     --bg-elevated: rgba(255, 255, 255, 0.72);
     --bg-sidebar: rgba(255, 255, 255, 0.62);
+    --thead-bg: #fbfcfe;
+    --thead-border: rgba(30, 50, 110, 0.12);
     --border: rgba(255, 255, 255, 0.85);
     --border-soft: rgba(255, 255, 255, 0.6);
     --accent: #3b82f6;
@@ -650,9 +668,11 @@ select:focus-visible {
 }
 
 [data-design="glass"] thead {
-    background: var(--bg-sidebar);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: var(--thead-bg);
+}
+
+[data-design="glass"] thead th {
+    background: var(--thead-bg);
 }
 
 [data-design="glass"] .lang-btn,

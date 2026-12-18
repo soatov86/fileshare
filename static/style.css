@@ -28,6 +28,12 @@
     --radius-sm: 6px;
     --radius-lg: 12px;
 
+    /* Jadval sarlavhasi (sticky thead) va tugma foni — QATIQ rang bo'lishi
+       shart, aks holda scroll paytida qatorlar sarlavha ostidan ko'rinadi */
+    --thead-bg: #111a38;
+    --thead-border: #1d2a4d;
+    --card: var(--thead-bg);
+
     /* Eski nom — moslik uchun */
     --glass-bg: var(--bg-elevated);
     --glass-border: var(--border);
@@ -60,6 +66,10 @@
     --text-faint: #94a3b8;
     --input-bg: #f8fafc;
     --shadow: 0 16px 44px rgba(30, 64, 175, 0.08);
+
+    --thead-bg: #ffffff;
+    --thead-border: #dbe6f5;
+    --card: var(--thead-bg);
 
     --glass-bg: var(--bg-elevated);
     --glass-border: var(--border);
@@ -617,7 +627,17 @@ thead {
     position: sticky;
     top: 0;
     z-index: 10;
-    background: var(--card);
+}
+
+/* Fon HAR BIR th ga beriladi: thead'ga berilganda ba'zi brauzerlarda
+   sticky qatlam shaffof qoladi va qatorlar sarlavha ostidan ko'rinadi */
+thead th {
+    background: var(--thead-bg);
+}
+
+thead tr.filter-row th {
+    background: var(--thead-bg);
+    border-top: 1px solid var(--thead-border);
 }
 
 table {
