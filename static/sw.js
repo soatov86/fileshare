@@ -1,12 +1,12 @@
 // FileShare Service Worker — offline ishlash + to'g'ri kesh boshqaruvi
-const CACHE_NAME = 'fileshare-v4';
+const CACHE_NAME = 'fileshare-v5';
 const OFFLINE_URL = '/offline.html';
 
 // Keshga olinadigan resurslar (versiyali)
 const PRECACHE = [
   '/',
   '/offline.html',
-  '/static/style.css?v=19',
+  '/static/style.css?v=20',
   '/static/app.js?v=6',
   '/static/theme.js',
   '/static/manifest.json'
