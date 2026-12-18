@@ -926,6 +926,11 @@ footer a:hover {
     min-width: 0;
 }
 
+/* Fixed til/tema tugmalari kontent ustiga chiqmasligi uchun */
+.admin-main .container-wide {
+    padding-top: 60px;
+}
+
 /* Kichik ekranlarda sidebar yuqoriga o'tadi */
 @media (max-width: 900px) {
     .admin-layout {

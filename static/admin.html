@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/static/style.css?v=22">
     <link rel="stylesheet" href="/static/light.css?v=6">
     <script src="/static/theme.js?v=3"></script>
-    <script src="/static/i18n.js?v=23"></script>
+    <script src="/static/i18n.js?v=24"></script>
 </head>
 <body>
     <div class="admin-layout">
@@ -129,7 +129,18 @@
             <div class="files-section glass-card tab-content" id="tab-shares">
                 <div class="section-head">
                     <h2 data-i18n="admin.shares.title">Havolalar</h2>
-                    <input type="text" id="searchShares" placeholder="Qidirish..." data-i18n-placeholder="admin.shares.search" class="search-input">
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                        <select id="filterStatus" class="search-input" style="width:auto;min-width:120px;">
+                            <option value="" data-i18n="admin.shares.filter.all">Barchasi</option>
+                            <option value="active" data-i18n="admin.shares.filter.active">Faol</option>
+                            <option value="expired" data-i18n="admin.shares.filter.expired">Muddati tugagan</option>
+                            <option value="limit" data-i18n="admin.shares.filter.limit">Limit tugagan</option>
+                        </select>
+                        <select id="filterUser" class="search-input" style="width:auto;min-width:120px;">
+                            <option value="" data-i18n="admin.shares.filter.allUsers">Barcha userlar</option>
+                        </select>
+                        <input type="text" id="searchShares" placeholder="Qidirish..." data-i18n-placeholder="admin.shares.search" class="search-input">
+                    </div>
                 </div>
                 <div class="table-wrapper">
                     <table>
@@ -649,7 +660,16 @@
                 const tbody = document.getElementById('sharesBody');
                 if (!tbody) return;
                 const filter = (document.getElementById('searchShares').value || '').toLowerCase();
-                const list = (shares || []).filter(s => !filter || s.token.includes(filter) || (s.expires_at||'').includes(filter));
+                const statusFilter = document.getElementById('filterStatus').value;
+                const userFilter = document.getElementById('filterUser').value;
+                const list = (shares || []).filter(s => {
+                    if (filter && !s.token.includes(filter) && !(s.expires_at||'').includes(filter)) return false;
+                    if (statusFilter === 'active' && (s.expired || s.limit_hit)) return false;
+                    if (statusFilter === 'expired' && !s.expired) return false;
+                    if (statusFilter === 'limit' && !s.limit_hit) return false;
+                    if (userFilter && s.username !== userFilter) return false;
+                    return true;
+                });
                 if (list.length === 0) {
                     tbody.innerHTML = `<tr><td colspan="9">${t('admin.shares.none')}</td></tr>`;
                     return;
@@ -685,6 +705,20 @@
 
         function loadUsers() {
             fetch('/admin/api/users').then(r => r.json()).then(users => {
+                // User filter dropdown'ini to'ldirish
+                const userFilter = document.getElementById('filterUser');
+                if (userFilter) {
+                    const currentVal = userFilter.value;
+                    userFilter.innerHTML = '<option value="">' + t('admin.shares.filter.allUsers') + '</option>';
+                    users.forEach(u => {
+                        const opt = document.createElement('option');
+                        opt.value = u.username;
+                        opt.textContent = u.username;
+                        userFilter.appendChild(opt);
+                    });
+                    userFilter.value = currentVal;
+                }
+                
                 const tbody = document.getElementById('usersBody');
                 tbody.innerHTML = users.map(u => `
                     <tr>
@@ -814,6 +848,8 @@
         }
 
         document.getElementById('searchShares').addEventListener('input', () => loadShares(true));
+        document.getElementById('filterStatus').addEventListener('change', () => loadShares(true));
+        document.getElementById('filterUser').addEventListener('change', () => loadShares(true));
 
         function loadServerStatus() {
             fetch('/admin/api/server-status').then(r => r.json()).then(s => {
