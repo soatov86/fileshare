@@ -1,6 +1,0 @@
-﻿telegram: xato diagnostikasi uchun testlar (tarmoqsiz, soxta Bot API server)
-- tgAPIBase o'zgaruvchisi: sinovlar mahalliy httptest serverga ulanadi,
-  CI'da internet talab qilinmaydi
-- 8 ta holat: token/chat/yoqilgan, API 401/400/403, muvaffaqiyatli
-  yuborish (chat_id va matn uzatilishi tekshiriladi), transport xatosida
-  token yashirilishi
