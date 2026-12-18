@@ -59,14 +59,14 @@ func rateLimitMiddleware(next http.Handler) http.Handler {
 		// Login POST — alohida qattiqroq limit
 		if r.Method == "POST" && r.URL.Path == "/login" {
 			if !rateLimitCheck(ip+":login", 10, 5*time.Minute) {
-				http.Error(w, `{"error":"Juda ko'p urinish — 5 daqiqadan keyin qayta urinib ko'ring"}`, 429)
+				htmlErrPage(w, r, "login_too_many", 429)
 				return
 			}
 		}
 		// Umumiy limit
 		key := ip + ":global"
 		if !rateLimitCheck(key, 120, time.Minute) {
-			http.Error(w, `{"error":"Juda ko'p so'rov — biroz kutib turing"}`, 429)
+			htmlErrPage(w, r, "too_many_requests", 429)
 			return
 		}
 		next.ServeHTTP(w, r)
