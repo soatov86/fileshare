@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin panel — FileShare</title>
-    <link rel="stylesheet" href="/static/style.css?v=34">
+    <link rel="stylesheet" href="/static/style.css?v=35">
     <link rel="stylesheet" href="/static/light.css?v=6">
     <link rel="stylesheet" href="/static/designs.css?v=3">
     <script src="/static/theme.js?v=3"></script>
@@ -479,9 +479,42 @@
             var btn = (evt && evt.target) ? evt.target.closest('.tab') : document.querySelector('[onclick*="' + name + '"]');
             if (btn) btn.classList.add('active');
             try { localStorage.setItem('adminTab', name); } catch(e) {}
+            // Yangi tab yuqoridan ko'rinadi (oldingi tabda pastga scroll qilingan bo'lishi mumkin)
+            window.scrollTo(0, 0);
+            fitTableHeights();
             if (name === 'overview') setTimeout(loadDaily, 50);
             if (name === 'audit') loadAuditActions();
         }
+
+        // Jadval balandligini ekranga moslash: sahifa butunlay ekranga sig'adi,
+        // ortiqcha qatorlar jadval ICCHIDA scroll bo'ladi.
+        function fitTableHeights() {
+            const vh = window.innerHeight;
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                if (tab.offsetParent === null) return; // yashirin tab
+                tab.querySelectorAll('.table-wrapper').forEach(w => {
+                    const top = w.getBoundingClientRect().top;
+                    let below = 0;
+                    let el = w.nextElementSibling;
+                    while (el) {
+                        const s = getComputedStyle(el);
+                        below += el.offsetHeight + (parseFloat(s.marginTop) || 0) + (parseFloat(s.marginBottom) || 0);
+                        el = el.nextElementSibling;
+                    }
+                    const card = w.closest('.files-section') || w.parentElement;
+                    if (card) {
+                        const cs = getComputedStyle(card);
+                        below += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+                        const cont = card.closest('.container-wide');
+                        if (cont) below += parseFloat(getComputedStyle(cont).paddingBottom) || 0;
+                    }
+                    below += 10; // zaxira
+                    const h = Math.floor(vh - top - below);
+                    w.style.maxHeight = Math.max(200, h) + 'px';
+                });
+            });
+        }
+        window.addEventListener('resize', fitTableHeights);
 
         // Sahifa yukilganda oxirgi tabni tiklash
         (function() {
@@ -1237,6 +1270,10 @@
 
         loadStats(); loadDaily(); loadShares(); loadUsers(); loadServerStatus(); loadAnalytics(); loadAudit(); loadTelegram(); loadIPs(); loadSettings(); loadOnline(); load2FAStatus();
         setInterval(() => { loadStats(); loadShares(); loadServerStatus(); loadOnline(); }, 15000);
+        // Jadval balandligini dastlabki holatga moslash (ma'lumot kelgach ham)
+        fitTableHeights();
+        setTimeout(fitTableHeights, 300);
+        setTimeout(fitTableHeights, 1200);
 
         function loadOnline() {
             fetch('/admin/api/online').then(r => r.json()).then(users => {

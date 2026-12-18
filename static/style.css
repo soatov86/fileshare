@@ -607,6 +607,12 @@ header h1 {
     max-height: calc(100vh - 200px);
 }
 
+/* Sahifa ekrandan chiqib ketmasligi uchun gorizontal scroll paydo bo'lsa,
+   sahifa "tepaga siljib" qolmasligi uchun */
+.admin-main {
+    overflow-x: clip;
+}
+
 thead {
     position: sticky;
     top: 0;
