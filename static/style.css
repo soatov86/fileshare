@@ -104,7 +104,7 @@ body {
 .container-wide {
     max-width: none;
     width: 100%;
-    padding: 20px 24px;
+    padding: 20px 24px 12px;
 }
 
 .container-small {
@@ -1072,9 +1072,14 @@ footer a:hover {
 
 /* Pagination */
 .pagination {
-    padding: 12px 0;
+    padding: 8px 0 0;
     display: flex;
     justify-content: center;
+}
+
+/* Jadval + pagination bo'lgan bo'limda pastki bo'sh joyni minimallashtirish */
+#tab-shares {
+    padding-bottom: 8px;
 }
 
 .pagination-controls {
@@ -1398,7 +1403,7 @@ footer a:hover {
 /* Saqlash bari — doim qo'l ostida */
 /* Sticky bar ostida oxirgi qatorlar qolib ketmasligi uchun */
 #tab-settings {
-    padding-bottom: 72px;
+    padding-bottom: 56px;
 }
 
 .settings-bar {
