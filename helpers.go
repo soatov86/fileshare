@@ -3,6 +3,7 @@
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"os"
 	"strconv"
@@ -78,8 +79,28 @@ func jsonOut(w http.ResponseWriter, v interface{}) {
 func htmlErrPage(w http.ResponseWriter, r *http.Request, msgKey string, code int) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
+	// Sarlavha, tugma va <title> ham xabar bilan bir tilda bo'lishi kerak —
+	// aks holda ruscha xabar ostida o'zbekcha «Orqaga» tugmasi qoladi
+	li := detectLang(r)
+	title := errMessages["err.title"][li]
+	back := errMessages["err.back"][li]
 	msg := i18nErr(r, msgKey)
-	w.Write([]byte(`<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Xato</title><style>body{font-family:Inter,system-ui,sans-serif;background:#0a1128;color:#e6edf7;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}div{text-align:center;padding:40px}h1{font-size:1.2rem;margin-bottom:12px;color:#f87171}p{color:#8ba0c4;font-size:0.9rem}a{color:#5b9dff;text-decoration:none;margin-top:16px;display:inline-block}</style></head><body><div><h1>⚠️ Xato</h1><p>` + msg + `</p><a href="/login">← Orqaga</a></div></body></html>`))
+	page := `<!DOCTYPE html><html lang="` + langCode(li) + `"><head><meta charset="UTF-8">` +
+		`<meta name="viewport" content="width=device-width,initial-scale=1"><title>` + title +
+		` — FileShare</title><style>body{font-family:Inter,system-ui,sans-serif;background:#0a1128;color:#e6edf7;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}div{text-align:center;padding:40px}h1{font-size:1.2rem;margin-bottom:12px;color:#f87171}p{color:#8ba0c4;font-size:0.9rem}a{color:#5b9dff;text-decoration:none;margin-top:16px;display:inline-block}</style></head><body><div><h1>⚠️ ` +
+		title + `</h1><p>` + html.EscapeString(msg) + `</p><a href="/login">` + back + `</a></div></body></html>`
+	w.Write([]byte(page))
+}
+
+// langCode — indeksni brauzer kodi ga aylantiradi (uz|ru|en)
+func langCode(i int) string {
+	switch i {
+	case 1:
+		return "ru"
+	case 2:
+		return "en"
+	}
+	return "uz"
 }
 
 // jsonErr — JSON xato javob
@@ -105,6 +126,8 @@ var errMessages = map[string][3]string{
 	"rate_limited":         {"Juda ko'p yuklash — 1 soatdan keyin urinib ko'ring", "Слишком много загрузок — попробуйте через час", "Too many uploads — try again in an hour"},
 		"login_too_many":       {"Juda ko'p urinish — 5 daqiqadan keyin qayta urinib ko'ring", "Слишком много попыток — попробуйте через 5 минут", "Too many attempts — try again in 5 minutes"},
 		"too_many_requests":    {"Juda ko'p so'rov — biroz kutib turing", "Слишком много запросов — подождите немного", "Too many requests — please wait"},
+	"err.title":            {"Xato", "Ошибка", "Error"},
+	"err.back":             {"← Orqaga", "← Назад", "← Back"},
 	"disk_full":            {"Server diski to'lgan — admin bilan bog'laning", "Диск сервера заполнен — свяжитесь с админом", "Server disk full — contact admin"},
 	"file_too_large":       {"Fayl juda katta yoki parse xato", "Файл слишком большой или ошибка разбора", "File too large or parse error"},
 	"share_create_err":     {"Share yaratishda xato", "Ошибка создания ссылки", "Error creating link"},

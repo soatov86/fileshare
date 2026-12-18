@@ -53,6 +53,21 @@ func rateLimitCheck(key string, limit int, window time.Duration) bool {
 // rateLimitMiddleware — IP bo'yicha umumiy rate limiting middleware
 // Har bir IP uchun daqiqada 120 ta so'rovdan ko'p bo'lmasin
 // Login POST so'rovlariga alohida limit: 5 daqiqada 10 ta
+// rateExempt — limitga sanalmas so'rovlar:
+//   - statik fayllar (CSS/JS/rasm): bitta sahifa ochilishida o'nlab so'rov bo'ladi,
+//     ular limitni "yeb" qo'ymasligi kerak
+//   - admin API: panel har 15 sekundda bir necha so'rov yuboradi (stats, shares,
+//     server-status, online) — ular oddiy foydalanuvchi limiti bilan bir qozonga
+//     tashlansa, admin bir necha daqiqada "Juda ko'p so'rov" ekraniga chiqadi
+func rateExempt(path string) bool {
+	return strings.HasPrefix(path, "/static/")
+}
+
+// rateAdminAPI — admin panelning avtomatik yangilanadigan API'lari
+func rateAdminAPI(path string) bool {
+	return strings.HasPrefix(path, "/admin/api/")
+}
+
 func rateLimitMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := clientIP(r)
@@ -63,9 +78,22 @@ func rateLimitMiddleware(next http.Handler) http.Handler {
 				return
 			}
 		}
+		if rateExempt(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		// Admin API — kengroq limit (daqiqada 600)
+		if rateAdminAPI(r.URL.Path) {
+			if !rateLimitCheck(ip+":admin", 600, time.Minute) {
+				jsonErrI18n(w, r, 429, "too_many_requests")
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
 		// Umumiy limit
 		key := ip + ":global"
-		if !rateLimitCheck(key, 120, time.Minute) {
+		if !rateLimitCheck(key, 300, time.Minute) {
 			htmlErrPage(w, r, "too_many_requests", 429)
 			return
 		}
