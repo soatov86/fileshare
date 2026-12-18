@@ -665,18 +665,22 @@ td {
     font-size: 0.85rem;
 }
 
-.form-group input {
+.form-group input,
+.srow .sv input[type="text"],
+.srow .sv input[type="number"],
+.srow .sv input[type="password"] {
     width: 100%;
     padding: 10px 13px;
     background: var(--input-bg);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     font-size: 0.9rem;
-    color: var(--text);
+    color: var(--text-strong);
     transition: border-color 0.15s;
 }
 
-.form-group input:focus {
+.form-group input:focus,
+.srow .sv input:focus {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
@@ -1224,31 +1228,211 @@ footer a:hover {
 }
 
 .settings-section {
-    background: var(--input-bg);
+    background: var(--bg-elevated);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 18px 20px;
+    border-radius: var(--radius-lg);
     margin-bottom: 16px;
+    overflow: hidden;
 }
 
 .settings-section h3 {
-    margin: 0 0 14px 0;
-    font-size: 0.9rem;
-    font-weight: 600;
+    margin: 0;
+    padding: 13px 18px;
+    font-size: 0.85rem;
+    font-weight: 700;
     color: var(--text-strong);
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 9px;
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-soft);
+    letter-spacing: 0.01em;
 }
 
+/* Qatorli panel: chapda nom+izoh, o'ngda maydon */
 .settings-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 14px;
+    display: block;
 }
 
-.settings-grid .form-group {
-    margin-bottom: 0;
+.srow {
+    display: grid;
+    grid-template-columns: minmax(200px, 1fr) minmax(0, 1.6fr);
+    gap: 20px;
+    padding: 15px 18px;
+    border-bottom: 1px solid var(--border-soft);
+    align-items: start;
+}
+
+.srow:last-child {
+    border-bottom: 0;
+}
+
+.srow .sk {
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--text-strong);
+}
+
+.srow .sk small {
+    display: block;
+    font-weight: 400;
+    font-size: 0.73rem;
+    color: var(--text-faint);
+    margin-top: 3px;
+    line-height: 1.45;
+}
+
+.srow .sv {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.srow .sv input[type="number"],
+.srow .sv input[type="text"],
+.srow .sv input[type="password"] {
+    width: 100%;
+    max-width: 460px;
+}
+
+.srow .sv .w-sm { max-width: 170px; }
+.srow .sv .w-md { max-width: 320px; }
+
+.srow .sv--row {
+    flex-direction: row;
+    align-items: center;
+    gap: 11px;
+    flex-wrap: wrap;
+}
+
+/* O'chirilgan bo'lim qatorlari xira */
+.srow.is-disabled {
+    opacity: 0.42;
+    pointer-events: none;
+}
+
+.srow .hint {
+    font-size: 0.72rem;
+    color: var(--text-faint);
+}
+
+/* Status pill */
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.pill-ok {
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.pill-off {
+    background: var(--border-soft);
+    color: var(--text-muted);
+}
+
+/* Toggle (checkbox'ni vizual almashtiradi, input saqlanadi) */
+.tg {
+    position: relative;
+    display: inline-block;
+    width: 38px;
+    height: 22px;
+    flex-shrink: 0;
+}
+
+.tg input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+    z-index: 2;
+}
+
+.tg i {
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    border-radius: 99px;
+    transition: background 0.18s ease;
+}
+
+.tg i::before {
+    content: "";
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    left: 3px;
+    top: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.18s ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.tg input:checked + i {
+    background: var(--accent);
+}
+
+.tg input:checked + i::before {
+    transform: translateX(16px);
+}
+
+.tg input:focus-visible + i {
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.tg-state {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+/* Saqlash bari — doim qo'l ostida */
+/* Sticky bar ostida oxirgi qatorlar qolib ketmasligi uchun */
+#tab-settings {
+    padding-bottom: 72px;
+}
+
+.settings-bar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 13px 16px;
+    margin-top: 4px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    position: sticky;
+    bottom: 12px;
+    z-index: 5;
+    box-shadow: var(--shadow);
+}
+
+.settings-bar .sp {
+    flex: 1;
+}
+
+.settings-bar .meta {
+    font-size: 0.74rem;
+    color: var(--text-faint);
+}
+
+@media (max-width: 760px) {
+    .srow {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 9px;
+    }
+    .settings-bar {
+        position: static;
+    }
 }
 
 #settingsMsg {

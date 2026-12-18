@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin panel — FileShare</title>
-    <link rel="stylesheet" href="/static/style.css?v=27">
+    <link rel="stylesheet" href="/static/style.css?v=30">
     <link rel="stylesheet" href="/static/light.css?v=6">
     <link rel="stylesheet" href="/static/designs.css?v=3">
     <script src="/static/theme.js?v=3"></script>
     <script src="/static/design.js?v=5"></script>
-    <script src="/static/i18n.js?v=26"></script>
+    <script src="/static/i18n.js?v=28"></script>
 </head>
 <body>
     <div class="admin-layout">
@@ -345,26 +345,30 @@
                 <div class="settings-section">
                     <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> <span data-i18n="admin.settings.generalTitle">Umumiy</span></h3>
                     <div class="settings-grid">
-                        <div class="form-group">
-                            <label data-i18n="admin.settings.diskTotal">Jami disk hajmi (bayt):</label>
-                            <input type="number" id="setMaxTotal" placeholder="53687091200">
+                        <div class="srow">
+                            <div class="sk"><span data-i18n="admin.settings.diskTotal">Jami disk hajmi</span><small data-i18n="admin.settings.diskTotal.hint">Kvota hisobiga asos bo'ladi. Bayt bilan.</small></div>
+                            <div class="sv">
+                                <input type="number" id="setMaxTotal" placeholder="53687091200">
+                                <div class="hint" id="setMaxTotalHint"></div>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label data-i18n="admin.settings.rateLimit">Rate limit (soatiga yuklash):</label>
-                            <input type="number" id="setRateLimit" placeholder="100">
+                        <div class="srow">
+                            <div class="sk"><span data-i18n="admin.settings.rateLimit">Rate limit</span><small data-i18n="admin.settings.rateLimit.hint">Bir foydalanuvchiga soatiga yuklash soni.</small></div>
+                            <div class="sv"><input type="number" id="setRateLimit" placeholder="100" class="w-sm"></div>
                         </div>
-                        <div class="form-group">
-                            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
-                                <input type="checkbox" id="setRegEnabled" checked style="width:18px;height:18px;cursor:pointer;">
-                                <span data-i18n="admin.settings.regEnabled">Ro'yxatdan o'tish yoqilgan</span>
-                            </label>
+                        <div class="srow">
+                            <div class="sk"><span data-i18n="admin.settings.regEnabled">Ro'yxatdan o'tish</span><small data-i18n="admin.settings.regEnabled.hint">Foydalanuvchilar o'zi akkaunt ochishi mumkinmi.</small></div>
+                            <div class="sv sv--row">
+                                <label class="tg"><input type="checkbox" id="setRegEnabled" checked><i></i></label>
+                                <span class="tg-state" data-tg-state="setRegEnabled"></span>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
-                                <input type="checkbox" id="setAvEnabled" style="width:18px;height:18px;cursor:pointer;">
-                                <span data-i18n="admin.settings.avEnabled">Antivirus skaner (ClamAV)</span>
-                            </label>
-                            <div id="avStatusLine" style="font-size:12px;color:#6b7280;margin-top:4px;"></div>
+                        <div class="srow">
+                            <div class="sk"><span data-i18n="admin.settings.avEnabled">Antivirus skaner (ClamAV)</span><small data-i18n="admin.settings.avEnabled.hint">Yuklangan fayllarni tekshiradi.</small></div>
+                            <div class="sv sv--row">
+                                <label class="tg"><input type="checkbox" id="setAvEnabled"><i></i></label>
+                                <span class="pill pill-off" id="avStatusLine">—</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -373,35 +377,39 @@
                 <div class="settings-section">
                     <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> <span data-i18n="admin.settings.ldapTitle">LDAP autentifikatsiya</span></h3>
                     <div class="settings-grid">
-                        <div class="form-group">
-                            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
-                                <input type="checkbox" id="setLdapEnabled" style="width:18px;height:18px;cursor:pointer;">
-                                <span data-i18n="admin.settings.ldapEnabled">LDAP yoqilgan</span>
-                            </label>
+                        <div class="srow">
+                            <div class="sk"><span data-i18n="admin.settings.ldapEnabled">LDAP yoqilgan</span><small data-i18n="admin.settings.ldapEnabled.hint">O'chirilsa quyidagi barcha maydonlar bekor bo'ladi.</small></div>
+                            <div class="sv sv--row">
+                                <label class="tg"><input type="checkbox" id="setLdapEnabled"><i></i></label>
+                                <span class="tg-state" data-tg-state="setLdapEnabled"></span>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label data-i18n="admin.settings.ldapUrl">LDAP URL:</label>
-                            <input type="text" id="setLdapUrl" placeholder="ldap://192.168.1.10:389" data-i18n-placeholder="ph.ldapUrl">
+                        <div class="srow" data-ldap-field>
+                            <div class="sk"><span data-i18n="admin.settings.ldapUrl">LDAP URL</span><small data-i18n="admin.settings.ldapUrl.hint">Server manzili va porti.</small></div>
+                            <div class="sv"><input type="text" id="setLdapUrl" placeholder="ldap://192.168.1.10:389" data-i18n-placeholder="ph.ldapUrl"></div>
                         </div>
-                        <div class="form-group">
-                            <label data-i18n="admin.settings.ldapBase">Base DN:</label>
-                            <input type="text" id="setLdapBase" placeholder="dc=company,dc=local" data-i18n-placeholder="ph.ldapBase">
+                        <div class="srow" data-ldap-field>
+                            <div class="sk"><span data-i18n="admin.settings.ldapBase">Base DN</span><small data-i18n="admin.settings.ldapBase.hint">Qidiruv boshlanadigan tugun.</small></div>
+                            <div class="sv"><input type="text" id="setLdapBase" placeholder="dc=company,dc=local" data-i18n-placeholder="ph.ldapBase"></div>
                         </div>
-                        <div class="form-group">
-                            <label data-i18n="admin.settings.ldapBindDn">Bind DN (service account):</label>
-                            <input type="text" id="setLdapBindDn" placeholder="cn=admin,dc=company,dc=local" data-i18n-placeholder="ph.ldapBindDn">
+                        <div class="srow" data-ldap-field>
+                            <div class="sk"><span data-i18n="admin.settings.ldapBindDn">Bind DN</span><small data-i18n="admin.settings.ldapBindDn.hint">Xizmat akkaunti — foydalanuvchilarni tekshirish uchun.</small></div>
+                            <div class="sv"><input type="text" id="setLdapBindDn" placeholder="cn=admin,dc=company,dc=local" data-i18n-placeholder="ph.ldapBindDn"></div>
                         </div>
-                        <div class="form-group">
-                            <label data-i18n="admin.settings.ldapBindPw">Bind parol:</label>
-                            <input type="password" id="setLdapBindPw" placeholder="••••••" data-i18n-placeholder="ph.ldapBindPw">
+                        <div class="srow" data-ldap-field>
+                            <div class="sk"><span data-i18n="admin.settings.ldapBindPw">Bind parol</span><small data-i18n="admin.settings.ldapBindPw.hint">Saqlangach yozib qo'yilmaydi.</small></div>
+                            <div class="sv"><input type="password" id="setLdapBindPw" placeholder="••••••" data-i18n-placeholder="ph.ldapBindPw" class="w-md"></div>
                         </div>
-                        <div class="form-group">
-                            <label data-i18n="admin.settings.ldapUserDomain">Foydalanuvchi domen (UPN):</label>
-                            <input type="text" id="setLdapUserDomain" placeholder="uzautomotors.com" data-i18n-placeholder="ph.ldapUserDomain">
+                        <div class="srow" data-ldap-field>
+                            <div class="sk"><span data-i18n="admin.settings.ldapUserDomain">Foydalanuvchi domeni (UPN)</span><small data-i18n="admin.settings.ldapUserDomain.hint">login@domen ko'rinishida kirish uchun.</small></div>
+                            <div class="sv"><input type="text" id="setLdapUserDomain" placeholder="uzautomotors.com" data-i18n-placeholder="ph.ldapUserDomain" class="w-md"></div>
                         </div>
-                        <div class="form-group" style="display:flex;align-items:center;gap:12px;">
-                            <button class="btn btn-small btn-primary" onclick="testLdap()" data-i18n="admin.settings.ldapTest">Ulanishni tekshirish</button>
-                            <span id="ldapTestMsg" style="font-size:0.85rem;"></span>
+                        <div class="srow" data-ldap-field>
+                            <div class="sk"><span data-i18n="admin.settings.ldapTestTitle">Ulanish testi</span><small data-i18n="admin.settings.ldapTest.hint">Bind DN va parol to'g'riligini tekshiradi.</small></div>
+                            <div class="sv sv--row">
+                                <button class="btn btn-small btn-primary" onclick="testLdap()" data-i18n="admin.settings.ldapTest">Ulanishni tekshirish</button>
+                                <span id="ldapTestMsg" style="font-size:0.85rem;"></span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -410,26 +418,28 @@
                 <div class="settings-section">
                     <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> <span data-i18n="admin.settings.imgTitle">Rasm siqish</span></h3>
                     <div class="settings-grid">
-                        <div class="form-group">
-                            <label data-i18n="admin.settings.imgQuality">Sifat (1-100):</label>
-                            <input type="number" id="setImgQuality" min="1" max="100" placeholder="82">
+                        <div class="srow">
+                            <div class="sk"><span data-i18n="admin.settings.imgQuality">Sifat (1–100)</span><small data-i18n="admin.settings.imgQuality.hint">Yuqori = aniqroq, lekin kattaroq fayl.</small></div>
+                            <div class="sv"><input type="number" id="setImgQuality" min="1" max="100" placeholder="82" class="w-sm"></div>
                         </div>
-                        <div class="form-group">
-                            <label data-i18n="admin.settings.imgMaxDim">Maks. o'lcham (px):</label>
-                            <input type="number" id="setImgMaxDim" min="256" max="7680" step="256" placeholder="2560">
+                        <div class="srow">
+                            <div class="sk"><span data-i18n="admin.settings.imgMaxDim">Maks. o'lcham (px)</span><small data-i18n="admin.settings.imgMaxDim.hint">Uzun tomoni — katta rasmlar shu chegaragacha qisqartiriladi.</small></div>
+                            <div class="sv"><input type="number" id="setImgMaxDim" min="256" max="7680" step="256" placeholder="2560" class="w-sm"></div>
                         </div>
-                        <div class="form-group">
-                            <label data-i18n="admin.settings.imgThreshold">Chegara (KB):</label>
-                            <input type="number" id="setImgThreshold" min="0" max="10240" placeholder="100">
+                        <div class="srow">
+                            <div class="sk"><span data-i18n="admin.settings.imgThreshold">Siqish chegarasi (KB)</span><small data-i18n="admin.settings.imgThreshold.hint">Shundan kichik fayllar siqilmaydi.</small></div>
+                            <div class="sv"><input type="number" id="setImgThreshold" min="0" max="10240" placeholder="100" class="w-sm"></div>
                         </div>
                     </div>
                 </div>
 
                 <!-- Tugmalar -->
-                <div style="display:flex;gap:12px;margin-top:24px;align-items:center;padding-top:20px;border-top:1px solid rgba(139,92,246,0.15);">
+                <div class="settings-bar">
                     <button class="btn btn-primary" onclick="saveSettings()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> <span data-i18n="admin.settings.save">Saqlash</span></button>
                     <button class="btn btn-secondary" onclick="doBackup()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> <span data-i18n="admin.settings.backup">Backup yaratish</span></button>
                     <span id="settingsMsg"></span>
+                    <span class="sp"></span>
+                    <span class="meta" data-i18n="admin.settings.barNote">O'zgarishlar saqlangach darhol kuchga kiradi</span>
                 </div>
             </div>
         </main>
@@ -509,14 +519,7 @@
             el.textContent = t(titles[days]);
             loadDaily();
             // Canvas o'lchamini yangilash (tab yashirin bo'lishi mumkin)
-            setTimeout(() => {
-                const canvas = document.getElementById('dailyChart');
-                if (canvas) {
-                    canvas.width = canvas.offsetWidth * (window.devicePixelRatio || 1);
-                    canvas.height = 240 * (window.devicePixelRatio || 1);
-                    drawDailyChart();
-                }
-            }, 100);
+            setTimeout(() => { drawDailyChart(); }, 100);
         }
 
         function loadDaily() {
@@ -541,7 +544,12 @@
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
             const dpr = window.devicePixelRatio || 1;
-            const W = canvas.offsetWidth, H = 240;
+            // Kenglikni ota elementdan ham olamiz: yashirin tabda offsetWidth 0 bo'ladi.
+            // 0 bo'lsa HECH NARSA chizmaymiz — canvas.width=0 qilib yubormaslik uchun
+            // (aks holda canvas butunlay yo'qoladi va keyin tiklanmaydi).
+            let W = canvas.offsetWidth || (canvas.parentElement ? canvas.parentElement.clientWidth : 0);
+            if (!W) return;
+            const H = 240;
             canvas.width = W * dpr; canvas.height = H * dpr;
             canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1262,24 +1270,69 @@
                 if (s.ldap_base) document.getElementById('setLdapBase').value = s.ldap_base;
                 if (s.ldap_bind_dn) document.getElementById('setLdapBindDn').value = s.ldap_bind_dn;
                 if (s.ldap_user_domain) document.getElementById('setLdapUserDomain').value = s.ldap_user_domain;
+                syncSettingsUI();
             }).catch(() => {});
             // AV status
             fetch('/admin/api/av-status').then(r => r.json()).then(st => {
                 const line = document.getElementById('avStatusLine');
                 if (st.available) {
-                    line.textContent = 'ClamAV: ' + st.version;
-                    line.style.color = '#10b981';
+                    // "ClamAV 1.5.5/28214/Thu Dec 17 ..." -> faqq versiya + imzo
+                    const m = String(st.version || '').match(/(\d+\.\d+\.\d+\/\d+)/);
+                    line.textContent = '● ' + (m ? m[1] : st.version);
+                    line.className = 'pill pill-ok';
                 } else {
-                    line.textContent = 'ClamAV topilmadi — serverda o\'rnatilmagan';
-                    line.style.color = '#ef4444';
+                    line.textContent = '○ ClamAV topilmadi';
+                    line.className = 'pill pill-off';
                 }
             }).catch(() => {});
+            syncSettingsUI();
         }
+
+        // ===== Sozlamalar UI: toggle holati, LDAP bloki, disk hint =====
+        function syncSettingsUI() {
+            // Toggle yonidagi "Yoqilgan / O'chirilgan" matni
+            document.querySelectorAll('[data-tg-state]').forEach(el => {
+                const cb = document.getElementById(el.dataset.tgState);
+                if (!cb) return;
+                el.textContent = cb.checked ? t('admin.settings.on') : t('admin.settings.off');
+            });
+            // LDAP o'chirilsa — maydonlar xira
+            const ldap = document.getElementById('setLdapEnabled');
+            document.querySelectorAll('[data-ldap-field]').forEach(r => {
+                r.classList.toggle('is-disabled', !(ldap && ldap.checked));
+            });
+            // Disk hajmi → o'qiladigan ko'rinish
+            const mt = document.getElementById('setMaxTotal');
+            const hint = document.getElementById('setMaxTotalHint');
+            if (mt && hint) {
+                const v = parseInt(mt.value, 10);
+                hint.textContent = v > 0 ? '≈ ' + formatSize(v) : '';
+            }
+        }
+
+        document.addEventListener('input', e => {
+            if (e.target && e.target.id === 'setMaxTotal') syncSettingsUI();
+        });
+        document.addEventListener('change', e => {
+            if (e.target && (e.target.id === 'setLdapEnabled' || e.target.id === 'setRegEnabled' || e.target.id === 'setAvEnabled')) syncSettingsUI();
+        });
 
         // Canvas o'lchamini o'zgartirishda qayta chizish
         window.addEventListener('resize', () => {
             if (chartData.length > 0) drawDailyChart();
         });
+
+        // Konteyner kengligi o'zgarsa (sidebar, oyna, zoom) — qayta chizish.
+        // Bu canvas "yo'qolib qolishi" (kenglik 0 holatida chizib qo'yilish) muammosini yakuniy hal qiladi.
+        (function watchChartSize() {
+            const canvas = document.getElementById('dailyChart');
+            if (!canvas || typeof ResizeObserver === 'undefined') return;
+            let lastW = 0;
+            new ResizeObserver(entries => {
+                const w = Math.round(entries[0].contentRect.width);
+                if (w > 0 && w !== lastW) { lastW = w; drawDailyChart(); }
+            }).observe(canvas.parentElement || canvas);
+        })();
     </script>
 </body>
 </html>
