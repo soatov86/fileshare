@@ -88,6 +88,10 @@
     function open() {
         buildMenu();
         menu.hidden = false;
+        // Joyini ochilishda qayta hisoblash (place() da tugma hali bo'yalmagan bo'lishi mumkin)
+        var r = btn.getBoundingClientRect();
+        menu.style.top = (r.bottom + 8) + 'px';
+        menu.style.right = (window.innerWidth - r.right) + 'px';
         btn.classList.add('open');
         btn.setAttribute('aria-expanded', 'true');
     }
