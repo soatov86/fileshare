@@ -15,6 +15,11 @@ import (
 
 // Telegram bot — muddat ogohlantirishlari va bildirishnomalar
 
+// tgAPIBase — Bot API manzili. Testda mahalliy soxta serverga almashtiriladi,
+// shuning uchun sinovlar tashqi tarmoqqa chiqmaydi (CI'da internet bo'lmasligi
+// mumkin). Ishga tushirishda o'zgartirilmaydi.
+var tgAPIBase = "https://api.telegram.org"
+
 type tgConfig struct {
 	Token   string
 	ChatID  string
@@ -52,7 +57,7 @@ func sendTelegram(text string) error {
 		return fmt.Errorf("chat ID kiritilmagan")
 	}
 
-	apiURL := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", cfg.Token)
+	apiURL := fmt.Sprintf("%s/bot%s/sendMessage", tgAPIBase, cfg.Token)
 	payload := map[string]string{
 		"chat_id":    cfg.ChatID,
 		"text":       text,
@@ -357,7 +362,7 @@ func sendTelegramTo(chatID, text string) error {
 	if cfg.Token == "" {
 		return fmt.Errorf("token yo'q")
 	}
-	apiURL := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", cfg.Token)
+	apiURL := fmt.Sprintf("%s/bot%s/sendMessage", tgAPIBase, cfg.Token)
 	payload := map[string]string{"chat_id": chatID, "text": text, "parse_mode": "HTML"}
 	body, _ := json.Marshal(payload)
 	client := &http.Client{Timeout: 10 * time.Second}
