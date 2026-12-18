@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/static/designs.css?v=6">
     <script src="/static/theme.js?v=3"></script>
     <script src="/static/design.js?v=5"></script>
-    <script src="/static/i18n.js?v=30"></script>
+    <script src="/static/i18n.js?v=33"></script>
 </head>
 <body>
     <div class="admin-layout">
@@ -152,14 +152,14 @@
                                 <th data-i18n="admin.shares.th.actions">Amallar</th>
                             </tr>
                             <tr class="filter-row">
-                                <th><input type="text" id="fToken" class="col-filter" placeholder="Token..."></th>
-                                <th><input type="text" id="fUser" class="col-filter" placeholder="User..."></th>
-                                <th><input type="text" id="fFiles" class="col-filter" placeholder="Soni..."></th>
-                                <th><input type="text" id="fFilename" class="col-filter" placeholder="Nomi..."></th>
-                                <th><input type="text" id="fSize" class="col-filter" placeholder="Hajm..."></th>
-                                <th><input type="text" id="fExpiry" class="col-filter" placeholder="Sana..."></th>
-                                <th><input type="text" id="fLimit" class="col-filter" placeholder="Zapisi..."></th>
-                                <th><input type="text" id="fStatus" class="col-filter" placeholder="Holat..."></th>
+                                <th><input type="text" id="fToken" class="col-filter" placeholder="Token..." data-i18n-placeholder="admin.f.token"></th>
+                                <th><input type="text" id="fUser" class="col-filter" placeholder="User..." data-i18n-placeholder="admin.f.user"></th>
+                                <th><input type="text" id="fFiles" class="col-filter" placeholder="Soni..." data-i18n-placeholder="admin.f.files"></th>
+                                <th><input type="text" id="fFilename" class="col-filter" placeholder="Nomi..." data-i18n-placeholder="admin.f.filename"></th>
+                                <th><input type="text" id="fSize" class="col-filter" placeholder="Hajm..." data-i18n-placeholder="admin.f.size"></th>
+                                <th><input type="text" id="fExpiry" class="col-filter" placeholder="Sana..." data-i18n-placeholder="admin.f.expiry"></th>
+                                <th><input type="text" id="fLimit" class="col-filter" placeholder="Zapisi..." data-i18n-placeholder="admin.f.limit"></th>
+                                <th><input type="text" id="fStatus" class="col-filter" placeholder="Holat..." data-i18n-placeholder="admin.f.status"></th>
                                 <th></th>
                             </tr>
                         </thead>
@@ -366,12 +366,12 @@
                                 <th data-i18n="admin.search.th.created">Yaratilgan</th>
                             </tr>
                             <tr class="filter-row">
-                                <th><input type="text" id="fsName" class="col-filter" placeholder="Nomi..." oninput="renderSearchPage()"></th>
-                                <th><input type="text" id="fsComment" class="col-filter" placeholder="Izoh..." oninput="renderSearchPage()"></th>
-                                <th><input type="text" id="fsSize" class="col-filter" placeholder="Hajm..." oninput="renderSearchPage()"></th>
-                                <th><input type="text" id="fsVersion" class="col-filter" placeholder="Versiya..." oninput="renderSearchPage()"></th>
-                                <th><input type="text" id="fsLink" class="col-filter" placeholder="Token..." oninput="renderSearchPage()"></th>
-                                <th><input type="text" id="fsCreated" class="col-filter" placeholder="Sana..." oninput="renderSearchPage()"></th>
+                                <th><input type="text" id="fsName" class="col-filter" placeholder="Nomi..." data-i18n-placeholder="admin.f.filename" oninput="renderSearchPage()"></th>
+                                <th><input type="text" id="fsComment" class="col-filter" placeholder="Izoh..." data-i18n-placeholder="admin.f.comment" oninput="renderSearchPage()"></th>
+                                <th><input type="text" id="fsSize" class="col-filter" placeholder="Hajm..." data-i18n-placeholder="admin.f.size" oninput="renderSearchPage()"></th>
+                                <th><input type="text" id="fsVersion" class="col-filter" placeholder="Versiya..." data-i18n-placeholder="admin.f.version" oninput="renderSearchPage()"></th>
+                                <th><input type="text" id="fsLink" class="col-filter" placeholder="Token..." data-i18n-placeholder="admin.f.link" oninput="renderSearchPage()"></th>
+                                <th><input type="text" id="fsCreated" class="col-filter" placeholder="Sana..." data-i18n-placeholder="admin.f.created" oninput="renderSearchPage()"></th>
                             </tr>
                         </thead>
                         <tbody id="searchBody"><tr><td colspan="6" class="muted" data-i18n="admin.search.desc">Fayl nomi yoki izohi bo'yicha qidiring.</td></tr></tbody>
@@ -500,19 +500,37 @@
             return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
         }
 
+        // --- Tilga bog'liq format yordamchilari ---
+        // Joriy tilni i18n.js dan oladi (currentLang), yo'q bo'lsa 'uz'.
+        function langCode() {
+            return (typeof currentLang !== 'undefined' && currentLang) ? currentLang : 'uz';
+        }
+        // Intl/Date uchun locale kodi
+        function locale() {
+            return { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-GB' }[langCode()] || 'uz-UZ';
+        }
+        // Sana/vaqt — joriy tilda
+        function fmtDate(v) { return new Date(v).toLocaleDateString(locale()); }
+        function fmtDateTime(v) { return new Date(v).toLocaleString(locale()); }
+        // Vaqt birliklari qisqartmasi (kun/soat/daqiqa) — tilga qarab
+        function durUnits() {
+            return { uz: ['k', 's', 'm'], ru: ['д', 'ч', 'мин'], en: ['d', 'h', 'm'] }[langCode()] || ['k', 's', 'm'];
+        }
+
         function formatExpiry(expiresAt) {
             const now = new Date();
             const exp = new Date(expiresAt);
             const diff = exp - now;
-            if (diff <= 0) return '<span style="color:#ef4444">' + exp.toLocaleString('uz') + '</span>';
+            if (diff <= 0) return '<span style="color:#ef4444">' + fmtDateTime(exp) + '</span>';
             const days = Math.floor(diff / (1000 * 60 * 60 * 24));
             const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
             const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const u = durUnits();
             let timeStr = '';
-            if (days > 0) timeStr += days + 'k ';
-            if (hours > 0) timeStr += hours + 's ';
-            timeStr += minutes + 'm';
-            return '<div>' + exp.toLocaleString('uz') + '</div><div style="font-size:11px;color:#6b7280;margin-top:2px">' + timeStr + '</div>';
+            if (days > 0) timeStr += days + u[0] + ' ';
+            if (hours > 0) timeStr += hours + u[1] + ' ';
+            timeStr += minutes + u[2];
+            return '<div>' + fmtDateTime(exp) + '</div><div style="font-size:11px;color:#6b7280;margin-top:2px">' + timeStr + '</div>';
         }
 
         function showTab(name, evt) {
@@ -846,7 +864,7 @@
                         <td>
                             <button class="btn btn-small btn-secondary" onclick="showLogs(${s.id})" title="Loglar" data-i18n-title="admin.logs.title"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></button>
                             <button class="btn btn-small btn-secondary" onclick="extendShare(${s.id})" title="+7 kun" data-i18n-title="admin.extend7"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>+7</button>
-                            <button class="btn btn-small btn-danger" onclick="deleteShare(${s.id})" title="O'chirish"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+                            <button class="btn btn-small btn-danger" onclick="deleteShare(${s.id})" title="${t('admin.common.deleteShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                         </td>
                     </tr>`;
                 }).join('');
@@ -908,10 +926,10 @@
                         <td>${u.department || '—'}</td>
                         <td>${u.position || '—'}</td>
                         <td>${u.is_admin ? '<span class="role-badge role-admin"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M3 20h18"/></svg> ' + t('admin.users.admin') + '</span>' : '<span class="role-badge role-user"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ' + t('admin.users.user') + '</span>'}</td>
-                        <td>${new Date(u.created_at).toLocaleDateString('uz')}</td>
+                        <td>${fmtDate(u.created_at)}</td>
                         <td>
-                            <button class="btn btn-small btn-secondary" onclick="revokeSessions(${u.id}, '${u.username}')" title="Barcha qurilmalardan chiqarish" data-i18n-title="admin.users.revokeTitle"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
-                            ${u.is_admin ? '' : `<button class="btn btn-small btn-danger" onclick="deleteUser(${u.id})" title="O'chirish"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>`}
+                            <button class="btn btn-small btn-secondary" onclick="revokeSessions(${u.id}, '${u.username}')" title="${t('admin.common.logoutAll')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
+                            ${u.is_admin ? '' : `<button class="btn btn-small btn-danger" onclick="deleteUser(${u.id})" title="${t('admin.common.deleteShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>`}
                         </td>
                     </tr>`).join('');
             });
@@ -967,7 +985,7 @@
                 if (!logs || logs.length === 0) { alert(t('admin.logs.none')); return; }
                 let msg = `${t('admin.logs.title')} (${logs.length}):\n\n`;
                 logs.slice(0, 20).forEach(l => {
-                    msg += `${new Date(l.downloaded_at).toLocaleString('uz')} — ${l.ip} — ${l.user_agent.substring(0, 40)}\n`;
+                    msg += `${fmtDateTime(l.downloaded_at)} — ${l.ip} — ${l.user_agent.substring(0, 40)}\n`;
                 });
                 alert(msg);
             });
@@ -1035,10 +1053,11 @@
 
         function loadServerStatus() {
             fetch('/admin/api/server-status').then(r => r.json()).then(s => {
-                // Uptime — qisqa universal format (1k 5s 24d o'rniga "1d 5h 24m")
+                // Uptime — tilga qarab qisqartmalar (UZ: kun/soat/daq, RU: д/ч/мин, EN: d/h/min)
                 const up = s.uptime_seconds || 0;
                 const dd = Math.floor(up / 86400), h = Math.floor((up % 86400) / 3600), m = Math.floor((up % 3600) / 60);
-                document.getElementById('stUptime').textContent = (dd > 0 ? dd + 'd ' : '') + h + 'h ' + m + 'm';
+                const uu = durUnits();
+                document.getElementById('stUptime').textContent = (dd > 0 ? dd + uu[0] + ' ' : '') + h + uu[1] + ' ' + m + uu[2];
                 // Load
                 document.getElementById('stLoad').textContent = (s.load_1m || 0).toFixed(2);
                 // Memory
@@ -1116,7 +1135,7 @@
                 }
                 tbody.innerHTML = logs.map(l => `
                     <tr>
-                        <td>${new Date(l.created_at).toLocaleString('uz')}</td>
+                        <td>${fmtDateTime(l.created_at)}</td>
                         <td>${l.user_name || l.username || '—'}</td>
                         <td><span class="audit-action" title="${l.details || l.detail || ''}">${formatAuditAction(l.action)}</span></td>
                         <td>${l.details || l.detail || '—'}</td>
@@ -1316,8 +1335,8 @@
                     <tr>
                         <td><code>${e.ip}</code></td>
                         <td>${e.comment || '—'}</td>
-                        <td>${new Date(e.created_at).toLocaleDateString('uz')}</td>
-                        <td><button class="btn btn-small btn-danger" onclick="removeIP('${e.ip}')" title="O'chirish"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></td>
+                        <td>${fmtDate(e.created_at)}</td>
+                        <td><button class="btn btn-small btn-danger" onclick="removeIP('${e.ip}')" title="${t('admin.common.deleteShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></td>
                     </tr>`).join('');
             }).catch(() => {});
         }
@@ -1385,7 +1404,11 @@
             if (!tbody) return;
 
             if (!searchAll.length) {
-                tbody.innerHTML = `<tr><td colspan="6" class="muted">${t('admin.search.notFound')} "${searchLastQuery}"</td></tr>`;
+                if (!searchLastQuery) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="muted">${t('admin.search.enterWord')}</td></tr>`;
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="6" class="muted">${t('admin.search.notFound')} "${searchLastQuery}"</td></tr>`;
+                }
                 countEl.textContent = '';
                 pagerEl.innerHTML = '';
                 return;
@@ -1397,7 +1420,7 @@
                   fV = fv('fsVersion'), fL = fv('fsLink'), fD = fv('fsCreated');
             const list = searchAll.filter(f => {
                 const sizeTxt = formatSize(f.size).toLowerCase();
-                const dateTxt = new Date(f.created_at).toLocaleDateString('uz').toLowerCase();
+                const dateTxt = fmtDate(f.created_at).toLowerCase();
                 if (fN && !String(f.name || '').toLowerCase().includes(fN)) return false;
                 if (fC && !String(f.description || '').toLowerCase().includes(fC)) return false;
                 if (fS && !(sizeTxt.includes(fS) || String(f.size).includes(fS))) return false;
@@ -1435,7 +1458,7 @@
                             <button class="btn btn-small btn-secondary copy-btn" onclick="copyText('${window.location.origin}/s/${f.token}')" title="${t('share.copyLink')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
                         </div>
                     </td>
-                    <td>${new Date(f.created_at).toLocaleDateString('uz')}</td>
+                    <td>${fmtDate(f.created_at)}</td>
                 </tr>`).join('');
 
             renderPagination('searchPagination', currentPage, totalPages, p => {

@@ -37,8 +37,8 @@ function loadShares() {
                     <td>${s.download_count}${s.max_downloads > 0 ? ' / ' + s.max_downloads : ''}</td>
                     <td>${status}</td>
                     <td>
-                        <button class="btn btn-small btn-secondary" onclick="extendShare(${s.id})" title="+7 kun"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>+7</button>
-                        <button class="btn btn-small btn-danger" onclick="deleteShare(${s.id})" title="O'chirish"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+                        <button class="btn btn-small btn-secondary" onclick="extendShare(${s.id})" title="${t('admin.common.plusDays')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>+7</button>
+                        <button class="btn btn-small btn-danger" onclick="deleteShare(${s.id})" title="${t('admin.common.deleteShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                     </td>
                 </tr>`;
             }).join('');
@@ -132,8 +132,8 @@ function loadFoldersDash() {
                 <div class="folder-card" onclick="showFolderFiles(${f.id}, '${f.name.replace(/'/g, "\\'")}')">
                     <div class="folder-icon" style="color:${f.color}"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div>
                     <div class="folder-name">${f.name}</div>
-                    <a href="/?folder=${f.id}" class="btn btn-small btn-primary folder-upload" onclick="event.stopPropagation()" title="Yuklash"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></a>
-                    <button class="btn btn-small btn-danger folder-del" onclick="event.stopPropagation(); deleteFolderDash(${f.id})" title="O'chirish"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+                    <a href="/?folder=${f.id}" class="btn btn-small btn-primary folder-upload" onclick="event.stopPropagation()" title="${t('home.uploadShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></a>
+                    <button class="btn btn-small btn-danger folder-del" onclick="event.stopPropagation(); deleteFolderDash(${f.id})" title="${t('admin.common.deleteShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                 </div>`).join('');
         })
         .catch(() => {

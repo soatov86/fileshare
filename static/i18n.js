@@ -190,11 +190,11 @@ const I18N = {
     'admin.stats.downloads': 'Yuklab olishlar',
     'admin.stats.users': 'Foydalanuvchilar',
     'admin.server': 'Server holati',
-    'admin.server.uptime': 'Uptime',
+    'admin.server.uptime': 'Ish vaqti',
     'admin.server.uptime.kun': 'kun',
     'admin.server.uptime.soat': 'soat',
     'admin.server.uptime.daq': 'daq',
-    'admin.server.load': 'Load (1m)',
+    'admin.server.load': 'Yuklama (1 daq)',
     'admin.server.mem': 'Xotira',
     'admin.server.disk': 'Disk',
     'admin.server.cpu': 'CPU yadrolari',
@@ -406,6 +406,26 @@ const I18N = {
     'admin.common.delete': "O'chirilsinmi?",
     'admin.common.saved': 'Saqlandi',
     'admin.common.error': 'Xato',
+      'admin.common.deleteShort': 'O\'chirish',
+      'admin.common.logoutAll': 'Barcha qurilmalardan chiqarish',
+      'admin.common.plusDays': 'Yana 7 kun',
+      'home.addFile': 'Qo\'shimcha fayl qo\'shish',
+      'home.uploadShort': 'Yuklash',
+      'home.selectAll': 'Barchasini tanlash',
+      'reg.loginMin': 'Login (≥3 belgi):',
+      'reg.passMin': 'Parol (≥4 belgi):',
+      'admin.f.token': 'Token...',
+      'admin.f.user': 'Foydalanuvchi...',
+      'admin.f.files': 'Soni...',
+      'admin.f.filename': 'Nomi...',
+      'admin.f.size': 'Hajm...',
+      'admin.f.expiry': 'Sana...',
+      'admin.f.limit': 'Yozuvlar...',
+      'admin.f.status': 'Holat...',
+      'admin.f.comment': 'Izoh...',
+      'admin.f.version': 'Versiya...',
+      'admin.f.link': 'Token...',
+      'admin.f.created': 'Sana...',
   },
   ru: {
     'nav.upload': 'Загрузка',
@@ -590,7 +610,7 @@ const I18N = {
     'admin.server.uptime.kun': 'д',
     'admin.server.uptime.soat': 'ч',
     'admin.server.uptime.daq': 'мин',
-    'admin.server.load': 'Нагрузка (1м)',
+    'admin.server.load': 'Нагрузка (1 мин)',
     'admin.server.mem': 'Память',
     'admin.server.disk': 'Диск',
     'admin.server.cpu': 'Ядра CPU',
@@ -718,7 +738,7 @@ const I18N = {
     'admin.telegram.step3': 'Узнать Chat ID: напишите /start боту <b>@userinfobot</b> или отправьте сообщение в группу и найдите через <b>getUpdates</b>',
     'admin.telegram.step4': 'Введите выше → Сохранить → Тест',
     'admin.telegram.lang': 'Язык сообщений',
-    'admin.ips.title': 'IP Allowlist',
+    'admin.ips.title': 'IP-allowlist',
     'admin.ips.desc': 'Если список пуст — заходят все IP. Если добавлены IP — только они могут заходить в админ-панель.',
     'admin.ips.new': 'Новый IP:',
     'admin.ips.comment': 'Комментарий:',
@@ -748,7 +768,7 @@ const I18N = {
     'admin.search.error': 'Ошибка поиска',
     'admin.settings.title': 'Настройки',
     'admin.settings.diskTotal': 'Общий размер диска',
-    'admin.settings.rateLimit': 'Лимит загрузок',
+    'admin.settings.rateLimit': 'Ограничение частоты',
     'admin.settings.regEnabled': 'Регистрация',
     'admin.settings.avEnabled': 'Антивирусный сканер (ClamAV)',
     'admin.settings.ldapTitle': 'LDAP аутентификация',
@@ -803,6 +823,26 @@ const I18N = {
     'admin.common.delete': 'Удалить?',
     'admin.common.saved': 'Сохранено',
     'admin.common.error': 'Ошибка',
+      'admin.common.deleteShort': 'Удалить',
+      'admin.common.logoutAll': 'Выйти на всех устройствах',
+      'admin.common.plusDays': 'Ещё 7 дней',
+      'home.addFile': 'Добавить ещё файл',
+      'home.uploadShort': 'Загрузить',
+      'home.selectAll': 'Выбрать все',
+      'reg.loginMin': 'Логин (≥3 знаков):',
+      'reg.passMin': 'Пароль (≥4 знаков):',
+      'admin.f.token': 'Токен...',
+      'admin.f.user': 'Пользователь...',
+      'admin.f.files': 'Кол-во...',
+      'admin.f.filename': 'Имя...',
+      'admin.f.size': 'Размер...',
+      'admin.f.expiry': 'Дата...',
+      'admin.f.limit': 'Записи...',
+      'admin.f.status': 'Статус...',
+      'admin.f.comment': 'Комментарий...',
+      'admin.f.version': 'Версия...',
+      'admin.f.link': 'Токен...',
+      'admin.f.created': 'Дата...',
   },
   en: {
     'nav.upload': 'Upload',
@@ -984,10 +1024,10 @@ const I18N = {
     'admin.stats.users': 'Users',
     'admin.server': 'Server status',
     'admin.server.uptime': 'Uptime',
-    'admin.server.uptime.kun': 'kun',
-    'admin.server.uptime.soat': 'soat',
-    'admin.server.uptime.daq': 'daq',
-    'admin.server.load': 'Load (1m)',
+    'admin.server.uptime.kun': 'd',
+    'admin.server.uptime.soat': 'h',
+    'admin.server.uptime.daq': 'min',
+    'admin.server.load': 'Load (1 min)',
     'admin.server.mem': 'Memory',
     'admin.server.disk': 'Disk',
     'admin.server.cpu': 'CPU cores',
@@ -1200,6 +1240,26 @@ const I18N = {
     'admin.common.delete': 'Delete?',
     'admin.common.saved': 'Saved',
     'admin.common.error': 'Error',
+      'admin.common.deleteShort': 'Delete',
+      'admin.common.logoutAll': 'Sign out of all devices',
+      'admin.common.plusDays': '7 more days',
+      'home.addFile': 'Add another file',
+      'home.uploadShort': 'Upload',
+      'home.selectAll': 'Select all',
+      'reg.loginMin': 'Login (≥3 characters):',
+      'reg.passMin': 'Password (≥4 characters):',
+      'admin.f.token': 'Token...',
+      'admin.f.user': 'User...',
+      'admin.f.files': 'Count...',
+      'admin.f.filename': 'Name...',
+      'admin.f.size': 'Size...',
+      'admin.f.expiry': 'Date...',
+      'admin.f.limit': 'Records...',
+      'admin.f.status': 'Status...',
+      'admin.f.comment': 'Comment...',
+      'admin.f.version': 'Version...',
+      'admin.f.link': 'Token...',
+      'admin.f.created': 'Date...',
   }
 };
 
@@ -1249,15 +1309,19 @@ function setLang(lang) {
     b.classList.toggle('active', b.dataset.lang === lang);
   });
   // Admin sahifasida dinamik ma'lumotlarni qayta yuklash
-  if (typeof loadOnline === 'function') loadOnline();
-  if (typeof loadShares === 'function') loadShares();
-  if (typeof loadUsers === 'function') loadUsers();
-  if (typeof loadAudit === 'function') loadAudit();
-  if (typeof loadIPs === 'function') loadIPs();
-  // Dashboard sahifasida kataloglarni qayta yuklash
-  if (typeof loadFoldersDash === 'function') loadFoldersDash();
-  // Admin sozlamalari: toggle matnlari (Yoqilgan/O'chirilgan) ham yangi tilga o'tsin
-  if (typeof syncSettingsUI === 'function') syncSettingsUI();
+  // (bu funksiyalar matnni JS orqali yozadi — applyI18n ularga tegmaydi).
+  // DIQQAT: loadSettings / loadTelegram bu ro'yxatda YO'Q — ular input
+  // qiymatlarini serverdan qayta o'qib, saqlanmagan kiritishni buzadi.
+  const reload = [
+    'loadStats', 'loadServerStatus', 'loadOnline', 'loadUsers',
+    'loadAudit', 'loadIPs', 'loadAnalytics', 'loadDaily', 'renderSearchPage',
+    'loadFoldersDash', 'syncSettingsUI', 'updateTgStatus',
+  ];
+  reload.forEach(fn => {
+    if (typeof window[fn] === 'function') { try { window[fn](); } catch (e) {} }
+  });
+  // loadShares natijani cache qiladi — til almashganda MAJBURIY qayta chizish kerak
+  if (typeof window.loadShares === 'function') { try { window.loadShares(true); } catch (e) {} }
 }
 
 // Til tugmalarini yaratish
