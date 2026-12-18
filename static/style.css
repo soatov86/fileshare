@@ -2474,3 +2474,13 @@ body.sidebar-collapsed .sidebar-footer {
     padding-left: 8px;
     padding-right: 8px;
 }
+
+/* Yig'ilganda qalqon logotipi yashirinadi — 62px kenglikda faqat
+   yig'ish/ochish tugmasi qoladi va u markazda turadi. */
+body.sidebar-collapsed .brand-logo {
+    display: none;
+}
+
+body.sidebar-collapsed .sidebar-toggle {
+    margin-left: 0;
+}
