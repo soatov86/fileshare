@@ -1,0 +1,13 @@
+[Unit]
+Description=FileShare ma'lumotlar bazasi zaxirasi
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/ms8107/fileshare
+Environment=DB_PATH=/home/ms8107/fileshare/fileshare.db
+Environment=DATA_DIR=/home/ms8107/fileshare/data
+Environment=BACKUP_KEEP=14
+ExecStart=/home/ms8107/fileshare/fileshare -backup
+# Zaxira papkasini faqat o'xishi mumkin bo'lgan holda saqlaymiz
+UMask=0077

@@ -70,6 +70,59 @@ ogohlantirish chiqadi — uni systemd unit faylida ochiq holda qoldirmang.
 - LDAP: URL, Base DN, Bind DN, parol, domen
 - Rasm siqish: sifat, maksimal o'lcham, chegara
 
+## Zaxira (backup)
+
+Ma'lumotlar bazasi uchun kunlik, izchil nusxa avtomatik yasaladi:
+
+```bash
+./fileshare -backup                # default: <DATA_DIR>/../backups
+./fileshare -backup /boshqa/papka  # ko'rsatilgan papkaga
+```
+
+Har bir nusxa `VACUUM INTO` bilan olinadi (WAL rejimida ham izchil), gzip
+bilan siqiladi va **ochib ko'riladi** (`PRAGMA integrity_check` + jadvallar
+soni). Tekshiruvdan o'tmagan nusxa xato hisoblanadi. `BACKUP_KEEP` (default
+14) ta oxirgi nusxa saqlanadi, qolgani o'chiriladi.
+
+Kuniga bir marta ishga tushirish uchun systemd timer:
+
+```bash
+sudo cp deploy/fileshare-backup.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now fileshare-backup.timer
+systemctl list-timers fileshare-backup.timer   # keyingi ishga tushish vaqti
+```
+
+Xizmat ichida ham sug'urta bor: soatlik sikl oxirgi muvaffaqiyatli zaxirani
+23 soatdan kekina deb topsa, o'zi yasab qo'yadi (timer o'chib qolsa ham).
+
+### Tiklash
+
+```bash
+systemctl stop fileshare
+gunzip -c backups/fileshare-20260101-031500.db.gz > fileshare.db
+rm -f fileshare.db-wal fileshare.db-shm   # eski WAL yangi DB'ga tegmasin
+systemctl start fileshare
+```
+
+## Texnik xizmat: yetim yozuvlar
+
+Fayl diskdan qandaydir yo'l bilan o'chib, DB'da yozuvi qolgan bo'lsa, panel
+uni ko'rsatadi, havola esa 404 beradi. Tekshirish va tozalash:
+
+```bash
+./fileshare -cleanup-orphans            # quruq ko'rish, hech narsa o'chirilmaydi
+./fileshare -cleanup-orphans --apply    # haqiqatan o'chirish
+```
+
+Bu soatiga bir marta avtomatik ham ishlaydi. **Ikki ximoya** bor: 24 soatdan
+yangi yozuvlarga tegilmaydi (hali diskka yetib bormagan bo'lishi mumkin) va
+agar yozuvlarning *hammasi* diskda yo'q bo'lib chiqsa, o'chirish bekor
+qilinadi — bu odatda `DATA_DIR` mount bo'lmagani belgisidir, ma'lumot
+yo'qolishi emas. Panelda holatni ko'rish mumkin: `GET /admin/api/orphans`
+(POST — tozalash).
+
+
 ## Litsenziya
 
 MIT

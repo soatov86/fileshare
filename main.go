@@ -41,10 +41,27 @@ func main() {
 	// Parol argumentda BERILMAYDI — "ps" va bash tarixida ko'rinib qolmasligi
 	// uchun stdin'dan o'qiladi:
 	//   printf '%s' 'YangiParol' | ./fileshare -set-password admin
+	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], "-") {
+		loadCLIConfig()
+	}
 	if len(os.Args) > 1 && os.Args[1] == "-set-password" {
 		setPasswordCLI()
 		return
 	}
+	// Zaxira: fileshare -backup [/papka]  (default: <DATA_DIR>/../backups)
+	// systemd timer orqali kuniga bir marta ishga tushiriladi.
+	if len(os.Args) > 1 && os.Args[1] == "-backup" {
+		runBackupCLI()
+		return
+	}
+	// Yetim yozuvlar: fileshare -cleanup-orphans [--apply]
+	// --apply bo'lmasa faqat ko'rsatadi (quruq ko'rish), hech narsa o'chirmaydi.
+	if len(os.Args) > 1 && os.Args[1] == "-cleanup-orphans" {
+		cleanupOrphansCLI(len(os.Args) > 2 && os.Args[2] == "--apply")
+		return
+	}
+
+	loadCLIConfig()
 
 	cfg = Config{
 		Port:         getEnv("PORT", "8080"),
@@ -126,6 +143,139 @@ func main() {
 	startServers(&cfg, mux)
 }
 
+// loadCLIConfig — CLI rejimlari (-backup, -cleanup-orphans, -set-password) uchun
+// konfiguratsiya. Xizmat systemd env'lari bilan ishlaydi, ammo bu rejimlar
+// qo'lda ishga tushirilganda env bo'lmaydi — shunda qiymatlar systemd unit
+// faylidan o'qiladi. Aks holda "./fileshare -backup" noto'g'ri DB_PATH bilan
+// YOQ faylni ochib, bo'sh bazaga zaxira yasab qo'yishi mumkin edi.
+func loadCLIConfig() {
+	read := func(key, def string) string {
+		if v := os.Getenv(key); v != "" {
+			return v
+		}
+		return ""
+	}
+	port := read("PORT", "")
+	dataDir := read("DATA_DIR", "")
+	dbPath := read("DB_PATH", "")
+	maxFile := read("MAX_FILE_SIZE", "")
+	maxTotal := read("MAX_TOTAL_SIZE", "")
+	rate := read("RATE_LIMIT", "")
+
+	if dataDir == "" || dbPath == "" {
+		if envs := systemdUnitEnv(); envs != nil {
+			if dataDir == "" {
+				dataDir = envs["DATA_DIR"]
+			}
+			if dbPath == "" {
+				dbPath = envs["DB_PATH"]
+			}
+			if port == "" {
+				port = envs["PORT"]
+			}
+			if maxFile == "" {
+				maxFile = envs["MAX_FILE_SIZE"]
+			}
+			if maxTotal == "" {
+				maxTotal = envs["MAX_TOTAL_SIZE"]
+			}
+			if rate == "" {
+				rate = envs["RATE_LIMIT"]
+			}
+		}
+	}
+
+	cfg = Config{
+		Port:         firstNonEmpty(port, "8080"),
+		DataDir:      firstNonEmpty(dataDir, "./data"),
+		DBPath:       firstNonEmpty(dbPath, "./fileshare.db"),
+		MaxFileSize:  parseInt64(firstNonEmpty(maxFile, "2147483648")),
+		MaxTotalSize: parseInt64(firstNonEmpty(maxTotal, "53687091200")),
+		BaseURL:      os.Getenv("BASE_URL"),
+		RateLimit:    int(parseInt64(firstNonEmpty(rate, "100"))),
+	}
+}
+
+// systemdUnitEnv — /etc/systemd/system/fileshare.service ichidagi
+// Environment=KEY=VALUE qatorlari (fayl 0644, o'qish uchun root shart emas).
+func systemdUnitEnv() map[string]string {
+	for _, p := range []string{
+		"/etc/systemd/system/fileshare.service",
+		"/usr/lib/systemd/system/fileshare.service",
+	} {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		out := map[string]string{}
+		for _, line := range strings.Split(string(b), "\n") {
+			line = strings.TrimSpace(line)
+			if !strings.HasPrefix(line, "Environment=") {
+				continue
+			}
+			kv := strings.SplitN(strings.TrimPrefix(line, "Environment="), "=", 2)
+			if len(kv) == 2 {
+				out[strings.TrimSpace(kv[0])] = strings.Trim(strings.TrimSpace(kv[1]), `"`)
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	return nil
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// requireDBFile — CLI rejimlarida DB fayli CHIQDI borligini tekshirish.
+// sqlite "ochilmagan" faylni bo'sh yaratib qo'yadi, aks holda -backup
+// bo'sh bazaga zaxira yasab, "hammasi joyida" deb yozib qo'yardi.
+func requireDBFile() {
+	if _, err := os.Stat(cfg.DBPath); err != nil {
+		fmt.Fprintf(os.Stderr,
+			"DB fayli topilmadi: %s\n"+
+				"(DATA_DIR/DB_PATH to'g'riligini tekshiring yoki systemd unit'dan o'qish uchun "+
+				"/etc/systemd/system/fileshare.service o'qilishi kerak)\n", cfg.DBPath)
+		os.Exit(1)
+	}
+}
+
+// cleanupOrphansCLI — "fileshare -cleanup-orphans [--apply]"
+func cleanupOrphansCLI(apply bool) {
+	requireDBFile()
+	d, err := NewDB(cfg.DBPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "DB ochib bo'lmadi:", err)
+		os.Exit(1)
+	}
+	defer d.Close()
+
+	f, s, b, err := d.DeleteOrphanRows(!apply)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Xato:", err)
+		os.Exit(1)
+	}
+	mode := "QURUQ KO'RISH (hech narsa o'chirilmadi)"
+	if apply {
+		mode = "O'CHIRILDI"
+	}
+	fmt.Printf("%s: %d ta fayl yozuvi, %d ta bo'sh share, %s\n", mode, f, s, humanSize(b))
+	if !apply && f > 0 {
+		fmt.Println("haqiqatan o'chirish uchun: -cleanup-orphans --apply")
+	}
+	if apply && f > 0 {
+		d.AddAudit("system", "orphan_cleanup",
+			fmt.Sprintf("file_rows=%d shares=%d bytes=%d", f, s, b), "cli")
+	}
+}
+
 // setPasswordCLI — foydalanuvchi parolini oflayn rejimda o'rnatish.
 // Parol stdin'dan o'qiladi (argument emas), shuning uchun u process ro'yxatida
 // va bash tarixida ko'rinmaydi. Muvaffaqiyatli bo'lsa foydalanuvchining
@@ -148,7 +298,8 @@ func setPasswordCLI() {
 		os.Exit(2)
 	}
 
-	dbPath := getEnv("DB_PATH", "./fileshare.db")
+	dbPath := cfg.DBPath
+	requireDBFile()
 	d, err := NewDB(dbPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "DB xato:", err)
@@ -231,8 +382,47 @@ func cleanupExpired() {
 		if n := db.CleanupOrphanFiles(); n > 0 {
 			log.Printf("🧹 Disk: %d ta orphan fayl o'chirildi", n)
 		}
+		// Teskarisi — DB'da bor, diskda yo'q (yetim yozuvlar: panel ularni
+		// ko'rsatadi, havola esa 404 beradi). Har soat tekshirib turiladi.
+		if f, s, b, err := db.DeleteOrphanRows(false); err != nil {
+			log.Printf("⚠ Yetim yozuvlarni tekshirib bo'lmadi: %v", err)
+		} else if f > 0 {
+			log.Printf("🧹 DB: %d ta yetim fayl yozuvi va %d ta bo'sh share o'chirildi (%s joy bo'shashdi)",
+				f, s, humanSize(b))
+		}
+		// Kunlik zaxira — oxirgi muvaffaqiyatli nusxa 24 soatdan kekina bo'lsa
+		// (systemd timer o'rnatilmagan yoki ishlamay qolgan holat uchun sug'urta)
+		runDailyBackup()
 	}
 }
+
+// runDailyBackup — soatlik sikl ichida kuniga bir marta zaxira yasaydi.
+// systemd timer asosiy mexanizm; bu undan mustaqil sug'urta.
+func runDailyBackup() {
+	last := db.GetSetting("last_backup_at")
+	if last != "" {
+		if t, err := time.Parse(time.RFC3339, last); err == nil && time.Since(t) < 23*time.Hour {
+			return
+		}
+	}
+	file, err := createBackup(db.conn, defaultBackupDir(), backupKeep())
+	if err != nil {
+		log.Printf("⚠ Kunlik zaxira xatosi: %v", err)
+		return
+	}
+	db.SetSetting("last_backup_at", time.Now().UTC().Format(time.RFC3339))
+	log.Printf("💾 Kunlik zaxira: %s", filepath.Base(file))
+}
+
+// backupKeep — nechta oxirgi nusxa saqlanadi (BACKUP_KEEP, default 14)
+func backupKeep() int {
+	n := int(parseInt64(getEnv("BACKUP_KEEP", "14")))
+	if n < 1 {
+		return 14
+	}
+	return n
+}
+
 
 // ---------- Upload ----------
 

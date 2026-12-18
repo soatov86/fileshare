@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -344,13 +345,44 @@ func handleAdminBackup(w http.ResponseWriter, r *http.Request) {
 	if requireAdmin(w, r) == nil {
 		return
 	}
-	if err := db.Backup(cfg.DBPath); err != nil {
+	// Avval bu db.Backup() chaqirar edi: bitta fileshare.db.bak fayliga,
+	// tekshiruv va rotatsiyasiz. Endi umumiy createBackup — papkaga sanali
+	// nusxa, ochib ko'rilgan (integrity_check) va eskilari o'chirilgan holda.
+	file, err := createBackup(db.conn, defaultBackupDir(), backupKeep())
+	if err != nil {
+		log.Printf("⚠ Zaxira xatosi: %v", err)
 		jsonErrI18n(w, r, 500, "backup_error")
 		return
 	}
-	db.AddAudit("admin", "backup", "", clientIP(r))
-	jsonOut(w, map[string]string{"ok": "backup yaratildi"})
+	db.SetSetting("last_backup_at", time.Now().UTC().Format(time.RFC3339))
+	db.AddAudit("admin", "backup", "file="+filepath.Base(file), clientIP(r))
+	jsonOut(w, map[string]string{"ok": "backup yaratildi", "file": filepath.Base(file)})
 }
+
+// handleAdminOrphans — yetim yozuvlarni ko'rish / tozalash (admin panel).
+//   GET  /admin/api/orphans -> quruq ko'rish
+//   POST /admin/api/orphans -> o'chirish
+func handleAdminOrphans(w http.ResponseWriter, r *http.Request) {
+	u := requireAdmin(w, r)
+	if u == nil {
+		return
+	}
+	apply := r.Method == http.MethodPost
+	f, s, b, err := db.DeleteOrphanRows(!apply)
+	if err != nil {
+		jsonErr(w, 500, err.Error())
+		return
+	}
+	if apply && f > 0 {
+		db.AddAudit(u.Username, "orphan_cleanup",
+			fmt.Sprintf("file_rows=%d shares=%d bytes=%d", f, s, b), clientIP(r))
+	}
+	jsonOut(w, map[string]interface{}{
+		"dry_run": !apply, "file_rows": f, "shares": s, "bytes": b,
+		"human": humanSize(b),
+	})
+}
+
 
 // handleAdminOnline — onlayn foydalanuvchilar (real-vaqt)
 func handleAdminOnline(w http.ResponseWriter, r *http.Request) {

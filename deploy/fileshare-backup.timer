@@ -1,0 +1,12 @@
+[Unit]
+Description=FileShare DB zaxirasini kuniga bir marta ishga tushirish
+
+[Timer]
+# Har kuni 03:15 da. Server o'sha payda o'chiq bo'lsa — keyingi qo'yishda
+# darhol bajariladi (Persistent).
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

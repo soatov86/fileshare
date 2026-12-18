@@ -46,6 +46,7 @@ func registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/admin/api/av-status", handleAdminAvStatus)
 	mux.HandleFunc("/admin/api/ldap-test", handleLdapTest)
 	mux.HandleFunc("/admin/api/backup", handleAdminBackup)
+	mux.HandleFunc("/admin/api/orphans", handleAdminOrphans)
 	mux.HandleFunc("/admin/api/online", handleAdminOnline)
 	mux.HandleFunc("/admin/api/tg/", handleTelegramAdmin)
 	mux.HandleFunc("/admin/api/export", handleAdminExportCSV)

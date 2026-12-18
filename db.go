@@ -772,25 +772,146 @@ func (db *DB) ExtendShare(id int64, days int) error {
 }
 
 func (db *DB) DeleteShare(id int64) error {
-	// Fayllarni olish
+	// Fayllarni OLIN, lekin DISKDAN KEYIN o'chiramiz.
+	//
+	// Oldin tartib teskari edi (disk -> DB). Agar jarayon os.Remove'dan keyin,
+	// DELETE'dan oldin uzilsa (restart, panic), diskda fayl qolmas, DB'da esa
+	// yozuv qolardi — panelda ko'rinadigan, lekin 404 beradigan "yetim yozuv".
+	// Hozirgi tartibda uzilish bo'lsa diskda ortiqcha FAYL qoladi, uni esa
+	// CleanupOrphanFiles soatiga bir marta tozalaydi (ya'ni o'z-o'zidan tuzaladi).
 	rows, err := db.conn.Query("SELECT storage_name FROM files WHERE share_id = ?", id)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	storageNames := make([]string, 0, 4)
 	for rows.Next() {
 		var sn string
-		rows.Scan(&sn)
-		os.Remove(cfg.DataDir + "/" + sn)
+		if err := rows.Scan(&sn); err == nil && sn != "" {
+			storageNames = append(storageNames, sn)
+		}
 	}
-	db.conn.Exec("DELETE FROM download_logs WHERE share_id = ?", id)
-	_, err = db.conn.Exec("DELETE FROM files WHERE share_id = ?", id)
-	if err != nil {
+	rows.Close()
+
+	if _, err := db.conn.Exec("DELETE FROM download_logs WHERE share_id = ?", id); err != nil {
 		return err
 	}
-	_, err = db.conn.Exec("DELETE FROM shares WHERE id = ?", id)
-	return err
+	if _, err := db.conn.Exec("DELETE FROM files WHERE share_id = ?", id); err != nil {
+		return err
+	}
+	if _, err := db.conn.Exec("DELETE FROM shares WHERE id = ?", id); err != nil {
+		return err
+	}
+
+	for _, sn := range storageNames {
+		if err := os.Remove(cfg.DataDir + "/" + sn); err != nil && !os.IsNotExist(err) {
+			// DB tozalangan, fayl qoldi — keyingi CleanupOrphanFiles oladi
+			log.Printf("⚠ Fayl o'chirilmadi %s: %v", sn, err)
+		}
+	}
+	return nil
 }
+
+// DeleteOrphanRows — DB'da bor, diskda yo'q fayl yozuvlarini tozalash.
+// dryRun=true bo'lsa faqat sanaydi, o'chirmaydi. Ichida bitta ham tirik fayli
+// qolmagan share'lar ham o'chiriladi (aks holda panelda bo'sh havola turadi).
+// Qaytaradi: (o'chirilgan/qoplanadigan fayl yozuvlari, share'lar, umumiy hajm)
+func (db *DB) DeleteOrphanRows(dryRun bool) (files, shares int, bytes int64, err error) {
+	const gracePeriod = 24 * time.Hour
+
+	rows, err := db.conn.Query(
+		"SELECT id, share_id, storage_name, size, created_at FROM files")
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	type orphan struct {
+		id   int64
+		sid  int64
+		size int64
+	}
+	var orphans []orphan
+	var skippedYoung int
+	alive := 0
+	aliveByShare := map[int64]int{}
+	for rows.Next() {
+		var id, sid, size int64
+		var sn, createdAt string
+		if err := rows.Scan(&id, &sid, &sn, &size, &createdAt); err != nil {
+			continue
+		}
+		_, statErr := os.Stat(cfg.DataDir + "/" + sn)
+		if sn != "" && statErr == nil {
+			alive++
+			aliveByShare[sid]++
+			continue
+		}
+		// Endigina yuklangan fayl hali diskka yetib bormagan bo'lishi mumkin —
+		// unga tegmaymiz, keyingi sikl ko'radi.
+		if t, perr := time.Parse("2006-01-02 15:04:05", createdAt); perr == nil &&
+			time.Since(t) < gracePeriod {
+			skippedYoung++
+			continue
+		}
+		orphans = append(orphans, orphan{id, sid, size})
+	}
+	rows.Close()
+
+	if len(orphans) == 0 {
+		return 0, 0, 0, nil
+	}
+
+	// HIMOYA: agar deyarli hamma yozuv "yetim" ko'rinsa va diskda hammasi
+	// yo'qqa chiqsa — bu odatda DATA_DIR mount bo'lmagani yoki noto'g'ri
+	// yo'l, ma'lumot yo'qolishi emas. Bunday holda o'chirmaymiz.
+	if !dryRun && alive == 0 && len(orphans) > 5 {
+		return 0, 0, 0, fmt.Errorf(
+			"%d ta yozuvning hech biri diskda topilmadi (diskda 0 fayl) — "+
+				"DATA_DIR noto'g'ri yoki mount bo'lmagan bo'lishi mumkin, o'chirish BEKOR QILINDI",
+			len(orphans))
+	}
+
+	// Faqat o'sha share'larni olamizki, ularda umuman tirik fayl qolmagan
+	deadShareSet := map[int64]bool{}
+	for _, o := range orphans {
+		if aliveByShare[o.sid] == 0 {
+			deadShareSet[o.sid] = true
+		}
+	}
+
+	if dryRun {
+		for _, o := range orphans {
+			bytes += o.size
+		}
+		return len(orphans), len(deadShareSet), bytes, nil
+	}
+	if skippedYoung > 0 {
+		log.Printf("ℹ %d ta yaqinda yaratilgan yozuvga tegilmadi (24 soatlik grace)", skippedYoung)
+	}
+
+	// Bitma-bit: fayllar, keyin ularning share'lari
+	ids := make([]interface{}, 0, len(orphans))
+	for _, o := range orphans {
+		ids = append(ids, o.id)
+		bytes += o.size
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := append([]interface{}{}, ids...)
+	res, err := db.conn.Exec("DELETE FROM files WHERE id IN ("+placeholders+")", args...)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	files64, _ := res.RowsAffected()
+	files = int(files64)
+
+	for sid := range deadShareSet {
+		db.conn.Exec("DELETE FROM download_logs WHERE share_id = ?", sid)
+		if _, err := db.conn.Exec("DELETE FROM shares WHERE id = ?", sid); err == nil {
+			shares++
+		}
+	}
+	return files, shares, bytes, nil
+}
+
+
 
 // CleanupOrphanFiles — DB'da yo'q, diskda bor fayllarni o'chirish
 // (AV bloklangan, copy xato bo'lgan yoki qo'lda o'chirilgan share'lardan qolgan)
@@ -1038,16 +1159,10 @@ func (db *DB) DeleteExpired() int {
 }
 
 // ---------- Backup ----------
-
-func (db *DB) Backup(dbPath string) error {
-	// SQLite'ning proper backup API'si — yozish paytida ham izchil nusxa
-	backupPath := dbPath + ".bak"
-	// Eski nusxani olib tashlash (VACUUM INTO mavjud fayl ustiga yozmaydi)
-	os.Remove(backupPath)
-	// VACUUM INTO — atomik, izchil nusxa (WAL rejimida ham to'g'ri)
-	_, err := db.conn.Exec("VACUUM INTO ?", backupPath)
-	return err
-}
+//
+// Eski (db.conn.Exec("VACUUM INTO fileshare.db.bak")) usul olib tashlandi:
+// u bitta fayl ustiga yozardi, ochib ko'rilmasdi va eskilari tozalanmasdi.
+// Zaxira endi backup.go'da: createBackup / verifyBackup / rotateBackups.
 
 // ---------- Audit ----------
 

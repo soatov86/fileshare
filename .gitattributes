@@ -1,0 +1,5 @@
+# systemd unit fayllari va skriptlar har doim LF bilan saqlanishi kerak:
+# CRLF bo'lsa systemd qatorlarni noto'g'ri o'qiydi, bash esa "\r" bilan xato beradi.
+*.sh        text eol=lf
+*.service   text eol=lf
+*.timer     text eol=lf
