@@ -18,6 +18,9 @@ __pycache__/
 _*.sh
 static/_*
 
+# Git zaxira bundle'lari
+*.bundle
+
 # Vaqtinchalik
 *.log
 *.tmp
