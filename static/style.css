@@ -1032,6 +1032,32 @@ footer a:hover {
     box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* Ustun filtrlari (jadval sarlavhasi ostida) */
+.filter-row th {
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--border);
+}
+
+.col-filter {
+    width: 100%;
+    padding: 4px 8px;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-size: 0.75rem;
+    min-width: 0;
+}
+
+.col-filter:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.col-filter::placeholder {
+    color: var(--text-faint);
+}
+
 .token-link {
     color: var(--accent-hover);
     text-decoration: none;

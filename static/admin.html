@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin panel — FileShare</title>
-    <link rel="stylesheet" href="/static/style.css?v=22">
+    <link rel="stylesheet" href="/static/style.css?v=23">
     <link rel="stylesheet" href="/static/light.css?v=6">
     <script src="/static/theme.js?v=3"></script>
-    <script src="/static/i18n.js?v=24"></script>
+    <script src="/static/i18n.js?v=25"></script>
 </head>
 <body>
     <div class="admin-layout">
@@ -155,6 +155,17 @@
                                 <th data-i18n="admin.shares.th.limit">Yukl./Limit</th>
                                 <th data-i18n="admin.shares.th.status">Holat</th>
                                 <th data-i18n="admin.shares.th.actions">Amallar</th>
+                            </tr>
+                            <tr class="filter-row">
+                                <th><input type="text" id="fToken" class="col-filter" placeholder="Token..."></th>
+                                <th><input type="text" id="fUser" class="col-filter" placeholder="User..."></th>
+                                <th><input type="text" id="fFiles" class="col-filter" placeholder="Soni..."></th>
+                                <th><input type="text" id="fFilename" class="col-filter" placeholder="Nomi..."></th>
+                                <th><input type="text" id="fSize" class="col-filter" placeholder="Hajm..."></th>
+                                <th><input type="text" id="fExpiry" class="col-filter" placeholder="Sana..."></th>
+                                <th><input type="text" id="fLimit" class="col-filter" placeholder="Zapisi..."></th>
+                                <th><input type="text" id="fStatus" class="col-filter" placeholder="Holat..."></th>
+                                <th></th>
                             </tr>
                         </thead>
                         <tbody id="sharesBody"><tr><td colspan="9" data-i18n="dash.loading">Yuklanmoqda...</td></tr></tbody>
@@ -662,12 +673,43 @@
                 const filter = (document.getElementById('searchShares').value || '').toLowerCase();
                 const statusFilter = document.getElementById('filterStatus').value;
                 const userFilter = document.getElementById('filterUser').value;
+                // Ustun filtrlari
+                const fToken = (document.getElementById('fToken')?.value || '').toLowerCase();
+                const fUser = (document.getElementById('fUser')?.value || '').toLowerCase();
+                const fFiles = (document.getElementById('fFiles')?.value || '').toLowerCase();
+                const fFilename = (document.getElementById('fFilename')?.value || '').toLowerCase();
+                const fSize = (document.getElementById('fSize')?.value || '').toLowerCase();
+                const fExpiry = (document.getElementById('fExpiry')?.value || '').toLowerCase();
+                const fLimit = (document.getElementById('fLimit')?.value || '').toLowerCase();
+                const fStatus = (document.getElementById('fStatus')?.value || '').toLowerCase();
+                
                 const list = (shares || []).filter(s => {
                     if (filter && !s.token.includes(filter) && !(s.expires_at||'').includes(filter)) return false;
                     if (statusFilter === 'active' && (s.expired || s.limit_hit)) return false;
                     if (statusFilter === 'expired' && !s.expired) return false;
                     if (statusFilter === 'limit' && !s.limit_hit) return false;
                     if (userFilter && s.username !== userFilter) return false;
+                    // Ustun filtrlari
+                    if (fToken && !s.token.toLowerCase().includes(fToken)) return false;
+                    if (fUser && !(s.username || '').toLowerCase().includes(fUser)) return false;
+                    if (fFiles && String(s.file_count || 0) !== fFiles) return false;
+                    if (fFilename && !(s.files || []).some(f => f.name.toLowerCase().includes(fFilename))) return false;
+                    if (fSize) {
+                        const totalSize = (s.files || []).reduce((a, f) => a + f.size, 0);
+                        const sizeStr = formatSize(totalSize).toLowerCase();
+                        if (!sizeStr.includes(fSize)) return false;
+                    }
+                    if (fExpiry && !(s.expires_at || '').toLowerCase().includes(fExpiry)) return false;
+                    if (fLimit) {
+                        const limitStr = s.max_downloads > 0 ? `${s.download_count}/${s.max_downloads}` : String(s.download_count);
+                        if (!limitStr.toLowerCase().includes(fLimit)) return false;
+                    }
+                    if (fStatus) {
+                        let statusText = t('admin.shares.active');
+                        if (s.expired) statusText = t('admin.shares.expired');
+                        else if (s.limit_hit) statusText = t('admin.shares.limitHit');
+                        if (!statusText.toLowerCase().includes(fStatus)) return false;
+                    }
                     return true;
                 });
                 if (list.length === 0) {
@@ -850,6 +892,11 @@
         document.getElementById('searchShares').addEventListener('input', () => loadShares(true));
         document.getElementById('filterStatus').addEventListener('change', () => loadShares(true));
         document.getElementById('filterUser').addEventListener('change', () => loadShares(true));
+        // Ustun filtrlari
+        ['fToken','fUser','fFiles','fFilename','fSize','fExpiry','fLimit','fStatus'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('input', () => loadShares(true));
+        });
 
         function loadServerStatus() {
             fetch('/admin/api/server-status').then(r => r.json()).then(s => {
