@@ -2484,3 +2484,22 @@ body.sidebar-collapsed .brand-logo {
 body.sidebar-collapsed .sidebar-toggle {
     margin-left: 0;
 }
+
+/* Mobil, panel OCHILGAN: tepadagi ☰ tugmasi kerak emas — panel ichidagi
+   tugma uni yopadi. Aks holda ikkita belgi qator bo'lib qoladi. */
+@media (max-width: 900px) {
+    body.sidebar-open .sidebar-open-btn {
+        display: none;
+    }
+
+    /* ☰ yashiringgach sarlavhani surash shart emas */
+    .sidebar-brand {
+        padding-left: 16px;
+    }
+
+    /* Panel ochilganda ichidagi tugma "yopish" (X) ko'rinishiga o'tadi */
+    .sidebar-toggle .ic-close { display: none; }
+    body.sidebar-open .sidebar-toggle .ic-close { display: block; }
+    body.sidebar-open .sidebar-toggle .ic-collapse { display: none; }
+    body.sidebar-open .sidebar-toggle .ic-expand { display: none; }
+}
