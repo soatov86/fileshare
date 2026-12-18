@@ -1,5 +1,5 @@
-// FileShare Service Worker — offline ishlash + to'g'ri kesh boshqaruvi
-const CACHE_NAME = 'fileshare-v5';
+﻿// FileShare Service Worker — offline ishlash + to'g'ri kesh boshqaruvi
+const CACHE_NAME = 'fileshare-v7';
 const OFFLINE_URL = '/offline.html';
 
 // Keshga olinadigan resurslar (versiyali)

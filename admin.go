@@ -502,6 +502,13 @@ func handleServerStatus(w http.ResponseWriter, r *http.Request) {
 		result["cpu_count"] = cores
 	}
 
+	// Ma'lumotlar bazasi hajmi
+	if fi, err := os.Stat(cfg.DBPath); err == nil {
+		result["db_size"] = fi.Size()
+	} else {
+		result["db_size"] = 0
+	}
+
 	// Servis holati
 	result["service"] = "active"
 

@@ -1,4 +1,4 @@
-// FileShare i18n — uz/ru/en tillari
+﻿// FileShare i18n — uz/ru/en tillari
 // Ishlatish: <span data-i18n="key">zaxira matn</span>
 // Til: localStorage('lang'), default — uz
 
@@ -200,6 +200,7 @@ const I18N = {
     'admin.server.cpu': 'CPU yadrolari',
     'admin.server.service': 'Servis',
     'admin.server.online': 'Onlayn (5 daq)',
+    'admin.server.db': 'Baza hajmi',
     'admin.server.running': 'Ishlayapti',
     'admin.server.noOnline': 'Onlayn foydalanuvchilar yoq',
     'admin.chart30': "So'nggi 30 kun",
@@ -569,6 +570,7 @@ const I18N = {
     'admin.server.cpu': 'Ядра CPU',
     'admin.server.service': 'Сервис',
     'admin.server.online': 'Онлайн (5 мин)',
+    'admin.server.db': 'Размер базы',
     'admin.server.running': 'Работает',
     'admin.server.noOnline': 'Онлайн пользователей нет',
     'admin.chart30': 'Последние 30 дней',
@@ -938,6 +940,7 @@ const I18N = {
     'admin.server.cpu': 'CPU cores',
     'admin.server.service': 'Service',
     'admin.server.online': 'Online (5 min)',
+    'admin.server.db': 'DB size',
     'admin.server.running': 'Running',
     'admin.server.noOnline': 'No online users',
     'admin.chart30': 'Last 30 days',

@@ -1259,8 +1259,20 @@ footer a:hover {
 /* ===== Server status ===== */
 .server-status {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
+}
+
+@media (max-width: 1100px) {
+    .server-status {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .server-status {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .status-item {
@@ -1282,8 +1294,12 @@ footer a:hover {
 }
 
 .status-value {
-    font-size: 1rem;
+    font-size: 0.95rem;
     font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
     color: var(--text-strong);
     margin-bottom: 3px;
 }

@@ -1,0 +1,675 @@
+/* ============================================================
+   VIZUAL USLBLAR (design.js orqali almashtiriladi)
+   data-design: navy (standart) | refined | soft | dense | glass
+   Har biri dark va light uchun. navy — style.css boshidagi qiymatlar.
+   ============================================================ */
+
+/* ---- Barcha uslublar uchun umumiy yaxshilanishlar ---- */
+.stat-value,
+.status-value,
+.kpi-value,
+td,
+.page-info {
+    font-variant-numeric: tabular-nums;
+}
+
+.btn:focus-visible,
+.lang-btn:focus-visible,
+.theme-toggle:focus-visible,
+.design-toggle:focus-visible,
+.tab:focus-visible,
+.col-filter:focus-visible,
+.search-input:focus-visible,
+input[type="text"]:focus-visible,
+input[type="password"]:focus-visible,
+input[type="email"]:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* ============================================================
+   DIZAYN TANLAGICH TUGMASI + MENYU
+   ============================================================ */
+.design-toggle {
+    right: 56px !important;
+}
+
+.lang-switcher {
+    right: 96px;
+}
+
+.design-menu {
+    min-width: 232px;
+    padding: 6px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    z-index: 200;
+    animation: designMenuIn 0.14s ease;
+}
+
+@keyframes designMenuIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: none; }
+}
+
+.design-menu-head {
+    padding: 6px 10px 8px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+}
+
+.design-opt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    font-size: 0.83rem;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+}
+
+.design-opt:hover {
+    background: var(--accent-soft);
+    color: var(--text-strong);
+}
+
+.design-opt.on {
+    background: var(--accent-soft);
+    color: var(--text-strong);
+    font-weight: 600;
+}
+
+.design-dot {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+}
+
+.design-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.design-check {
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+/* ============================================================
+   1. REFINED NAVY — chuqurlashtirilgan mavjud uslub
+   ============================================================ */
+[data-design="refined"][data-theme="dark"] {
+    --bg: #080e22;
+    --bg-elevated: #121d3e;
+    --bg-sidebar: #0a1229;
+    --border: #1e2d55;
+    --border-soft: #182548;
+    --accent: #3b82f6;
+    --accent-hover: #6ba1ff;
+    --accent-soft: rgba(59, 130, 246, 0.16);
+    --accent-2: #22d3ee;
+    --text: #b9c7e0;
+    --text-strong: #eaf0fb;
+    --text-muted: #93a8ca;
+    --text-faint: #62739a;
+    --input-bg: #0b1430;
+    --shadow: 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 26px -14px rgba(0, 0, 0, 0.8);
+    --radius: 11px;
+    --radius-sm: 7px;
+    --radius-lg: 13px;
+}
+
+[data-design="refined"][data-theme="light"] {
+    --bg: #f1f5fc;
+    --bg-elevated: #ffffff;
+    --bg-sidebar: #ffffff;
+    --border: #dce7f7;
+    --border-soft: #e9eff9;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: rgba(37, 99, 235, 0.09);
+    --accent-2: #0891b2;
+    --text: #3a4c68;
+    --text-strong: #0a1128;
+    --text-muted: #6b7f9e;
+    --text-faint: #97a7c0;
+    --input-bg: #f6f9fe;
+    --shadow: 0 1px 2px rgba(15, 40, 90, 0.05), 0 8px 20px -12px rgba(15, 40, 90, 0.18);
+    --radius: 11px;
+    --radius-sm: 7px;
+    --radius-lg: 13px;
+}
+
+[data-design="refined"] .glass-card {
+    background: linear-gradient(168deg, var(--bg-elevated), var(--input-bg));
+    box-shadow: var(--shadow);
+}
+
+[data-design="refined"][data-theme="light"] .glass-card {
+    background: var(--bg-elevated);
+}
+
+[data-design="refined"] .stat-card {
+    padding: 16px 18px;
+    position: relative;
+}
+
+[data-design="refined"] .stat-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 14px;
+    bottom: 14px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, var(--accent), var(--accent-2));
+    opacity: 0.85;
+}
+
+[data-design="refined"] .stat-value {
+    font-size: 1.85rem;
+    letter-spacing: -0.035em;
+}
+
+[data-design="refined"] .stat-label {
+    color: var(--text-muted);
+}
+
+[data-design="refined"] .status-item {
+    background: var(--input-bg);
+    border-color: var(--border-soft);
+}
+
+[data-design="refined"] .status-icon {
+    width: 34px;
+    height: 34px;
+    margin: 0 auto 8px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+[data-design="refined"] .status-icon svg {
+    stroke: currentColor;
+}
+
+[data-design="refined"] .sidebar-nav .tab.active {
+    background: linear-gradient(100deg, var(--accent), var(--accent-2));
+    color: #fff;
+    box-shadow: 0 5px 14px -5px rgba(47, 124, 243, 0.55);
+}
+
+[data-design="refined"] .sidebar-nav .tab.active svg {
+    opacity: 1;
+}
+
+/* ============================================================
+   2. SOFT DEPTH — Apple / Notion: kulrang fon, ko'tarilgan kartochka
+   ============================================================ */
+[data-design="soft"][data-theme="dark"] {
+    --bg: #16181f;
+    --bg-elevated: #21242e;
+    --bg-sidebar: #1b1e26;
+    --border: #2b2f3b;
+    --border-soft: #262a34;
+    --accent: #5b78f6;
+    --accent-hover: #7b93ff;
+    --accent-soft: rgba(91, 120, 246, 0.16);
+    --accent-2: #a78bfa;
+    --success: #34d399;
+    --danger: #f87171;
+    --warning: #fbbf24;
+    --text: #c3c9d6;
+    --text-strong: #f2f4f8;
+    --text-muted: #8f97a9;
+    --text-faint: #6d7484;
+    --input-bg: #1a1d25;
+    --shadow: 0 1px 0 rgba(255, 255, 255, 0.03), 0 14px 32px -20px rgba(0, 0, 0, 0.95);
+    --radius: 14px;
+    --radius-sm: 9px;
+    --radius-lg: 16px;
+}
+
+[data-design="soft"][data-theme="light"] {
+    --bg: #f3f4f8;
+    --bg-elevated: #ffffff;
+    --bg-sidebar: #fbfbfd;
+    --border: #e7e8ef;
+    --border-soft: #eef0f5;
+    --accent: #4f6df5;
+    --accent-hover: #3d5ae8;
+    --accent-soft: rgba(79, 109, 245, 0.1);
+    --accent-2: #8b5cf6;
+    --success: #059669;
+    --danger: #dc2626;
+    --warning: #b45309;
+    --text: #454a5e;
+    --text-strong: #16181f;
+    --text-muted: #868c9c;
+    --text-faint: #a5aab8;
+    --input-bg: #f7f8fb;
+    --shadow: 0 1px 2px rgba(20, 22, 40, 0.05), 0 10px 24px -14px rgba(20, 22, 40, 0.16);
+    --radius: 14px;
+    --radius-sm: 9px;
+    --radius-lg: 16px;
+}
+
+[data-design="soft"] .glass-card {
+    background: var(--bg-elevated);
+    border-color: var(--border);
+    box-shadow: var(--shadow);
+}
+
+[data-design="soft"] .stat-value {
+    font-size: 1.9rem;
+    font-weight: 650;
+    letter-spacing: -0.035em;
+}
+
+[data-design="soft"] .status-item {
+    background: var(--input-bg);
+    border-color: transparent;
+    border-radius: 11px;
+}
+
+[data-design="soft"][data-theme="dark"] .status-item {
+    border-color: rgba(255, 255, 255, 0.04);
+}
+
+[data-design="soft"] .status-icon {
+    width: 36px;
+    height: 36px;
+    margin: 0 auto 8px;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+[data-design="soft"] .status-icon svg {
+    stroke: currentColor;
+}
+
+/* Aktiv sidebar bandi — ko'tarilgan kartochka */
+[data-design="soft"] .sidebar-nav .tab.active {
+    background: var(--bg-elevated);
+    color: var(--text-strong);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.09), 0 5px 12px -7px rgba(0, 0, 0, 0.22);
+}
+
+[data-design="soft"] .sidebar-nav .tab.active svg {
+    opacity: 1;
+    color: var(--accent);
+}
+
+[data-design="soft"] .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 6px 18px -8px rgba(79, 109, 245, 0.55);
+}
+
+/* ============================================================
+   3. DATA DENSE — Linear / Vercel / Grafana: har piksel ishlaydi
+   ============================================================ */
+[data-design="dense"][data-theme="dark"] {
+    --bg: #08090b;
+    --bg-elevated: #101114;
+    --bg-sidebar: #08090b;
+    --border: #1c1f24;
+    --border-soft: #171a1e;
+    --accent: #5e6ad2;
+    --accent-hover: #7d88e8;
+    --accent-soft: rgba(94, 106, 210, 0.16);
+    --accent-2: #5e6ad2;
+    --success: #4cb782;
+    --danger: #e5534b;
+    --warning: #e2a03f;
+    --text: #c8cdd6;
+    --text-strong: #f7f8f8;
+    --text-muted: #8a8f98;
+    --text-faint: #646a73;
+    --input-bg: #0b0c0f;
+    --shadow: none;
+    --radius: 6px;
+    --radius-sm: 5px;
+    --radius-lg: 8px;
+}
+
+[data-design="dense"][data-theme="light"] {
+    --bg: #fcfcfd;
+    --bg-elevated: #ffffff;
+    --bg-sidebar: #fafafb;
+    --border: #e6e7ea;
+    --border-soft: #eef0f2;
+    --accent: #5e6ad2;
+    --accent-hover: #4854bd;
+    --accent-soft: rgba(94, 106, 210, 0.1);
+    --accent-2: #5e6ad2;
+    --success: #16794c;
+    --danger: #c2261f;
+    --warning: #8a5b12;
+    --text: #3b3f46;
+    --text-strong: #16171a;
+    --text-muted: #8a8f98;
+    --text-faint: #a1a6ae;
+    --input-bg: #f7f8f9;
+    --shadow: 0 1px 1px rgba(0, 0, 0, 0.03);
+    --radius: 6px;
+    --radius-sm: 5px;
+    --radius-lg: 8px;
+}
+
+[data-design="dense"] body {
+    font-size: 0.92rem;
+}
+
+[data-design="dense"] .glass-card {
+    background: var(--bg-elevated);
+    box-shadow: none;
+}
+
+[data-design="dense"] .stats-grid {
+    gap: 8px;
+}
+
+[data-design="dense"] .stat-card {
+    padding: 11px 13px;
+}
+
+[data-design="dense"] .stat-value {
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    margin-bottom: 1px;
+}
+
+[data-design="dense"] .stat-label {
+    font-size: 0.66rem;
+    color: var(--text-muted);
+}
+
+[data-design="dense"] .files-section {
+    padding: 14px 16px;
+}
+
+[data-design="dense"] .files-section h2 {
+    font-size: 0.9rem;
+    margin-bottom: 12px;
+}
+
+/* Server holati — bitta ramka ichida separator to'r */
+[data-design="dense"] .server-status {
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+[data-design="dense"] .status-item {
+    background: var(--bg-elevated);
+    border: 0;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    padding: 10px 6px;
+}
+
+/* 4 ustunli to'r: har qatorning oxirgi hujayrasida o'ng chegara yo'q */
+[data-design="dense"] .status-item:nth-child(4n) {
+    border-right: 0;
+}
+
+[data-design="dense"] .status-item:nth-child(n+5) {
+    border-bottom: 0;
+}
+
+@media (max-width: 1100px) {
+    [data-design="dense"] .status-item:nth-child(4n) { border-right: 1px solid var(--border); }
+    [data-design="dense"] .status-item:nth-child(2n) { border-right: 0; }
+    [data-design="dense"] .status-item:nth-child(n+7) { border-bottom: 0; }
+}
+
+[data-design="dense"] .status-icon {
+    display: none;
+}
+
+[data-design="dense"] .status-value {
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+[data-design="dense"] .status-label {
+    font-size: 0.6rem;
+    margin-top: 3px;
+}
+
+/* Sidebar — zich, chap indikator */
+[data-design="dense"] .admin-sidebar {
+    width: 194px;
+}
+
+[data-design="dense"] .sidebar-nav .tab {
+    position: relative;
+    padding: 6px 11px;
+    font-size: 0.8rem;
+    border-radius: 5px;
+    color: var(--text-muted);
+}
+
+[data-design="dense"] .sidebar-nav .tab svg {
+    display: none;
+}
+
+[data-design="dense"] .sidebar-nav .tab.active {
+    background: var(--input-bg);
+    color: var(--text-strong);
+    font-weight: 550;
+}
+
+[data-design="dense"] .sidebar-nav .tab.active::before {
+    content: '';
+    position: absolute;
+    left: -8px;
+    top: 5px;
+    bottom: 5px;
+    width: 2px;
+    background: var(--accent);
+    border-radius: 0 2px 2px 0;
+}
+
+/* Jadval — zichroq */
+[data-design="dense"] th,
+[data-design="dense"] td {
+    padding: 7px 11px;
+    font-size: 0.82rem;
+}
+
+[data-design="dense"] .btn {
+    padding: 6px 12px;
+    font-size: 0.8rem;
+}
+
+[data-design="dense"] .btn-primary {
+    background: var(--accent);
+}
+
+/* ============================================================
+   4. GLASS DEPTH — radial nur + shisha kartochkalar
+   ============================================================ */
+[data-design="glass"][data-theme="dark"] {
+    --bg: #0d1128;
+    --bg-elevated: rgba(255, 255, 255, 0.055);
+    --bg-sidebar: rgba(255, 255, 255, 0.035);
+    --border: rgba(255, 255, 255, 0.1);
+    --border-soft: rgba(255, 255, 255, 0.06);
+    --accent: #60a5fa;
+    --accent-hover: #93c5fd;
+    --accent-soft: rgba(96, 165, 250, 0.18);
+    --accent-2: #c084fc;
+    --success: #4ade80;
+    --danger: #fb7185;
+    --warning: #fcd34d;
+    --text: #c9d5ee;
+    --text-strong: #f4f7ff;
+    --text-muted: #97a6c9;
+    --text-faint: #6c7ba1;
+    --input-bg: rgba(255, 255, 255, 0.045);
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 20px 44px -26px rgba(0, 0, 0, 0.9);
+    --radius: 16px;
+    --radius-sm: 10px;
+    --radius-lg: 18px;
+}
+
+[data-design="glass"][data-theme="light"] {
+    --bg: #eef2fb;
+    --bg-elevated: rgba(255, 255, 255, 0.72);
+    --bg-sidebar: rgba(255, 255, 255, 0.62);
+    --border: rgba(255, 255, 255, 0.85);
+    --border-soft: rgba(255, 255, 255, 0.6);
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --accent-soft: rgba(59, 130, 246, 0.14);
+    --accent-2: #a855f7;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --warning: #b45309;
+    --text: #374463;
+    --text-strong: #0d1330;
+    --text-muted: #6b7a9c;
+    --text-faint: #94a2bd;
+    --input-bg: rgba(255, 255, 255, 0.55);
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 12px 34px -20px rgba(30, 50, 110, 0.4);
+    --radius: 16px;
+    --radius-sm: 10px;
+    --radius-lg: 18px;
+}
+
+/* Nurli fon */
+[data-design="glass"][data-theme="dark"] body {
+    background:
+        radial-gradient(120% 85% at 12% 0%, #1c2758 0%, rgba(13, 17, 40, 0) 55%),
+        radial-gradient(90% 70% at 100% 8%, rgba(168, 85, 247, 0.16) 0%, rgba(13, 17, 40, 0) 50%),
+        #0d1128;
+    background-attachment: fixed;
+}
+
+[data-design="glass"][data-theme="light"] body {
+    background:
+        radial-gradient(110% 80% at 18% 0%, #dfeaff 0%, rgba(244, 247, 253, 0) 55%),
+        radial-gradient(90% 70% at 100% 5%, rgba(192, 132, 252, 0.22) 0%, rgba(238, 242, 251, 0) 50%),
+        #eef2fb;
+    background-attachment: fixed;
+}
+
+[data-design="glass"] .glass-card {
+    background: var(--bg-elevated);
+    border-color: var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+[data-design="glass"] .admin-sidebar {
+    background: var(--bg-sidebar);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-right-color: var(--border);
+}
+
+[data-design="glass"] .status-item {
+    background: var(--input-bg);
+    border-color: var(--border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+[data-design="glass"] .status-icon {
+    width: 36px;
+    height: 36px;
+    margin: 0 auto 8px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+[data-design="glass"] .status-icon svg {
+    stroke: currentColor;
+}
+
+[data-design="glass"] .stat-value {
+    font-size: 1.9rem;
+    letter-spacing: -0.035em;
+}
+
+[data-design="glass"] .sidebar-nav .tab.active {
+    background: linear-gradient(120deg, rgba(96, 165, 250, 0.3), rgba(192, 132, 252, 0.24));
+    color: var(--text-strong);
+    border: 1px solid var(--border);
+    font-weight: 600;
+}
+
+[data-design="glass"][data-theme="light"] .sidebar-nav .tab.active {
+    background: linear-gradient(120deg, rgba(59, 130, 246, 0.2), rgba(168, 85, 247, 0.16));
+}
+
+[data-design="glass"] .sidebar-nav .tab.active svg {
+    opacity: 1;
+}
+
+[data-design="glass"] .btn-primary {
+    background: linear-gradient(120deg, var(--accent), var(--accent-2));
+    box-shadow: 0 8px 22px -10px rgba(96, 165, 250, 0.6);
+}
+
+[data-design="glass"] .table-wrapper {
+    background: var(--bg-elevated);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+[data-design="glass"] thead {
+    background: var(--bg-sidebar);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+[data-design="glass"] .lang-btn,
+[data-design="glass"] .theme-toggle,
+[data-design="glass"] .design-toggle {
+    background: var(--bg-elevated);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+[data-design="glass"] .design-menu {
+    background: var(--bg-elevated);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+
+/* ---- Uslublar uchun sidebar brend ikonkasiga moslashuv ---- */
+[data-design="soft"] .sidebar-brand svg,
+[data-design="glass"] .sidebar-brand svg {
+    stroke: var(--accent-2);
+}

@@ -4,10 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin panel — FileShare</title>
-    <link rel="stylesheet" href="/static/style.css?v=26">
+    <link rel="stylesheet" href="/static/style.css?v=27">
     <link rel="stylesheet" href="/static/light.css?v=6">
+    <link rel="stylesheet" href="/static/designs.css?v=2">
     <script src="/static/theme.js?v=3"></script>
-    <script src="/static/i18n.js?v=25"></script>
+    <script src="/static/design.js?v=2"></script>
+    <script src="/static/i18n.js?v=26"></script>
 </head>
 <body>
     <div class="admin-layout">
@@ -98,6 +100,11 @@
                             <div class="status-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
                             <div class="status-value" id="stOnline">—</div>
                             <div class="status-label" data-i18n="admin.server.online">Onlayn (5 daq)</div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/><ellipse cx="12" cy="7" rx="8" ry="3"/></svg></div>
+                            <div class="status-value" id="stDbSize">—</div>
+                            <div class="status-label" data-i18n="admin.server.db">Baza hajmi</div>
                         </div>
                     </div>
                     <div id="onlineUsers" style="margin-top:12px;font-size:0.8rem;color:var(--text-muted);"></div>
@@ -909,10 +916,10 @@
 
         function loadServerStatus() {
             fetch('/admin/api/server-status').then(r => r.json()).then(s => {
-                // Uptime
+                // Uptime — qisqa universal format (1k 5s 24d o'rniga "1d 5h 24m")
                 const up = s.uptime_seconds || 0;
-                const d = Math.floor(up / 86400), h = Math.floor((up % 86400) / 3600), m = Math.floor((up % 3600) / 60);
-                document.getElementById('stUptime').textContent = (d > 0 ? d + ' ' + t('admin.server.uptime.kun') + ' ' : '') + h + ' ' + t('admin.server.uptime.soat') + ' ' + m + ' ' + t('admin.server.uptime.daq');
+                const dd = Math.floor(up / 86400), h = Math.floor((up % 86400) / 3600), m = Math.floor((up % 3600) / 60);
+                document.getElementById('stUptime').textContent = (dd > 0 ? dd + 'd ' : '') + h + 'h ' + m + 'm';
                 // Load
                 document.getElementById('stLoad').textContent = (s.load_1m || 0).toFixed(2);
                 // Memory
@@ -924,6 +931,9 @@
                 document.getElementById('stCpu').textContent = s.cpu_count || '—';
                 // Servis
                 document.getElementById('stService').innerHTML = s.service === 'active' ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><polyline points="20 6 9 17 4 12"/></svg> ' + t('admin.server.running') : (s.service || '?');
+                // Baza hajmi
+                const dbEl = document.getElementById('stDbSize');
+                if (dbEl) dbEl.textContent = s.db_size ? formatSize(s.db_size) : '—';
             }).catch(() => {});
         }
 
