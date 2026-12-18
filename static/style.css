@@ -31,6 +31,7 @@
     /* Jadval sarlavhasi (sticky thead) va tugma foni — QATIQ rang bo'lishi
        shart, aks holda scroll paytida qatorlar sarlavha ostidan ko'rinadi */
     --thead-bg: #111a38;
+    --surface-solid: #111a38;
     --thead-border: #1d2a4d;
     --card: var(--thead-bg);
 
@@ -68,6 +69,7 @@
     --shadow: 0 16px 44px rgba(30, 64, 175, 0.08);
 
     --thead-bg: #ffffff;
+    --surface-solid: #ffffff;
     --thead-border: #dbe6f5;
     --card: var(--thead-bg);
 
@@ -1494,7 +1496,7 @@ tbody td.muted {
     align-items: center;
     padding: 13px 16px;
     margin-top: 4px;
-    background: var(--bg-elevated);
+    background: var(--surface-solid);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     position: sticky;
@@ -1993,19 +1995,24 @@ tbody td.muted {
 /* ===== Til almashtirish (i18n) ===== */
 .lang-switcher {
     position: fixed;
-    top: 20px;
-    right: 72px;
+    top: 16px;
+    right: 60px;
     z-index: 100;
     display: flex;
     gap: 3px;
     align-items: center;
+    padding: 3px;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
 }
 
 .lang-btn {
     padding: 4px 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    background: var(--bg-elevated);
+    background: transparent;
     color: var(--text-muted);
     font-size: 0.75rem;
     font-weight: 600;
@@ -2195,7 +2202,7 @@ input:focus, select:focus, textarea:focus {
     display: flex;
     align-items: center;
     gap: 8px;
-    background: var(--bg-elevated);
+    background: var(--surface-solid);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 4px 12px;

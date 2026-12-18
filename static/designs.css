@@ -42,7 +42,7 @@ select:focus-visible {
 .design-menu {
     min-width: 232px;
     padding: 6px;
-    background: var(--bg-elevated);
+    background: var(--surface-solid);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
@@ -119,6 +119,7 @@ select:focus-visible {
     --bg-elevated: #121d3e;
     --bg-sidebar: #0a1229;
     --thead-bg: #121d3e;
+    --surface-solid: #121d3e;
     --thead-border: #1e2d55;
     --border: #1e2d55;
     --border-soft: #182548;
@@ -142,6 +143,7 @@ select:focus-visible {
     --bg-elevated: #ffffff;
     --bg-sidebar: #ffffff;
     --thead-bg: #ffffff;
+    --surface-solid: #ffffff;
     --thead-border: #dce7f7;
     --border: #dce7f7;
     --border-soft: #e9eff9;
@@ -233,6 +235,7 @@ select:focus-visible {
     --bg-elevated: #21242e;
     --bg-sidebar: #1b1e26;
     --thead-bg: #21242e;
+    --surface-solid: #21242e;
     --thead-border: #2b2f3b;
     --border: #2b2f3b;
     --border-soft: #262a34;
@@ -259,6 +262,7 @@ select:focus-visible {
     --bg-elevated: #ffffff;
     --bg-sidebar: #fbfbfd;
     --thead-bg: #ffffff;
+    --surface-solid: #ffffff;
     --thead-border: #e7e8ef;
     --border: #e7e8ef;
     --border-soft: #eef0f5;
@@ -343,6 +347,7 @@ select:focus-visible {
     --bg-elevated: #101114;
     --bg-sidebar: #08090b;
     --thead-bg: #101114;
+    --surface-solid: #101114;
     --thead-border: #1c1f24;
     --border: #1c1f24;
     --border-soft: #171a1e;
@@ -369,6 +374,7 @@ select:focus-visible {
     --bg-elevated: #ffffff;
     --bg-sidebar: #fafafb;
     --thead-bg: #ffffff;
+    --surface-solid: #ffffff;
     --thead-border: #e6e7ea;
     --border: #e6e7ea;
     --border-soft: #eef0f2;
@@ -535,6 +541,7 @@ select:focus-visible {
     /* Shisha dizaynda fon shaffof — sarlavha uchun kompozitsiyaga teng
        QATIQ rang beriladi, aks holda qatorlar ostidan ko'rinadi */
     --thead-bg: #1a1e34;
+    --surface-solid: #1a1e34;
     --thead-border: rgba(255, 255, 255, 0.1);
     --border: rgba(255, 255, 255, 0.1);
     --border-soft: rgba(255, 255, 255, 0.06);
@@ -561,6 +568,7 @@ select:focus-visible {
     --bg-elevated: rgba(255, 255, 255, 0.72);
     --bg-sidebar: rgba(255, 255, 255, 0.62);
     --thead-bg: #fbfcfe;
+    --surface-solid: #fbfcfe;
     --thead-border: rgba(30, 50, 110, 0.12);
     --border: rgba(255, 255, 255, 0.85);
     --border-soft: rgba(255, 255, 255, 0.6);
@@ -675,18 +683,17 @@ select:focus-visible {
     background: var(--thead-bg);
 }
 
-[data-design="glass"] .lang-btn,
 [data-design="glass"] .theme-toggle,
 [data-design="glass"] .design-toggle {
-    background: var(--bg-elevated);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--surface-solid);
+}
+
+[data-design="glass"] .lang-btn {
+    background: transparent;
 }
 
 [data-design="glass"] .design-menu {
-    background: var(--bg-elevated);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    background: var(--surface-solid);
 }
 
 /* ---- Uslublar uchun sidebar brend ikonkasiga moslashuv ---- */

@@ -1,12 +1,12 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="uz">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin panel — FileShare</title>
-    <link rel="stylesheet" href="/static/style.css?v=40">
-    <link rel="stylesheet" href="/static/light.css?v=6">
-    <link rel="stylesheet" href="/static/designs.css?v=5">
+    <link rel="stylesheet" href="/static/style.css?v=41">
+    <link rel="stylesheet" href="/static/light.css?v=7">
+    <link rel="stylesheet" href="/static/designs.css?v=6">
     <script src="/static/theme.js?v=3"></script>
     <script src="/static/design.js?v=5"></script>
     <script src="/static/i18n.js?v=30"></script>
@@ -941,7 +941,7 @@
             }
             const toast = document.createElement('div');
             const colors = { info: 'var(--accent)', success: '#10b981', error: '#ef4444', warning: '#f59e0b' };
-            toast.style.cssText = `padding:12px 20px;border-radius:10px;background:var(--thead-bg);border:1px solid var(--border);color:var(--text);font-size:0.85rem;box-shadow:0 8px 24px rgba(0,0,0,0.3);animation:successIn 0.3s ease;border-left:4px solid ${colors[type] || colors.info};max-width:320px;`;
+            toast.style.cssText = `padding:12px 20px;border-radius:10px;background:var(--surface-solid);border:1px solid var(--border);color:var(--text);font-size:0.85rem;box-shadow:0 8px 24px rgba(0,0,0,0.3);animation:successIn 0.3s ease;border-left:4px solid ${colors[type] || colors.info};max-width:320px;`;
             toast.textContent = message;
             container.appendChild(toast);
             setTimeout(() => {

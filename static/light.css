@@ -19,7 +19,7 @@
     height: 32px;
     border-radius: var(--radius-sm, 6px);
     border: 1px solid var(--border);
-    background: var(--bg-elevated);
+    background: var(--surface-solid);
     cursor: pointer;
     display: flex;
     align-items: center;
