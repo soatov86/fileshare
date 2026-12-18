@@ -1,0 +1,149 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// ---------- Formatlash yordamchilari ----------
+
+func humanSize(bytes int64) string {
+	const unit = 1024
+	if bytes < unit {
+		return fmt.Sprintf("%d B", bytes)
+	}
+	div, exp := int64(unit), 0
+	for n := bytes / unit; n >= unit; n /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB", float64(bytes)/float64(div), "KMGTPE"[exp])
+}
+
+func formatTime(t *time.Time) string {
+	if t == nil {
+		return "Hech qachon"
+	}
+	return t.Format("2006-01-02 15:04")
+}
+
+func isExpired(s ShareRecord) bool {
+	return s.ExpiresAt != nil && time.Now().After(*s.ExpiresAt)
+}
+
+func isLimitReached(s ShareRecord) bool {
+	return s.MaxDownloads > 0 && s.DownloadCount >= s.MaxDownloads
+}
+
+func clientIP(r *http.Request) string {
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		return strings.Split(xff, ",")[0]
+	}
+	ip := r.RemoteAddr
+	if i := strings.LastIndex(ip, ":"); i != -1 {
+		ip = ip[:i]
+	}
+	return ip
+}
+
+func getEnv(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func parseInt64(s string) int64 {
+	v, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return 0
+	}
+	return v
+}
+
+// ---------- JSON javob ----------
+
+func jsonOut(w http.ResponseWriter, v interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
+
+func jsonErr(w http.ResponseWriter, code int, msg string) {
+	w.WriteHeader(code)
+	jsonOut(w, map[string]string{"error": msg})
+}
+
+// ---------- Server xato xabarlari i18n ----------
+// Accept-Language sarlavhasiga qarab til aniqlanadi (uz default)
+
+var errMessages = map[string][3]string{
+	// [uz, ru, en]
+	"not_found":            {"Havola topilmadi", "Ссылка не найдена", "Link not found"},
+	"file_not_found":       {"Fayl topilmadi", "Файл не найден", "File not found"},
+	"no_file":              {"Fayl yo'q", "Файл отсутствует", "No file"},
+	"expired":              {"Muddati tugagan", "Срок истёк", "Expired"},
+	"limit_reached":        {"Limit tugagan", "Лимит исчерпан", "Limit reached"},
+	"password_required":    {"Parol kerak", "Требуется пароль", "Password required"},
+	"wrong_password":       {"Parol noto'g'ri", "Неверный пароль", "Wrong password"},
+	"no_permission":        {"Admin huquqi yo'q", "Нет прав администратора", "No admin permission"},
+	"method_not_allowed":   {"Method not allowed", "Метод не разрешён", "Method not allowed"},
+	"rate_limited":         {"Juda ko'p yuklash — 1 soatdan keyin urinib ko'ring", "Слишком много загрузок — попробуйте через час", "Too many uploads — try again in an hour"},
+	"disk_full":            {"Server diski to'lgan — admin bilan bog'laning", "Диск сервера заполнен — свяжитесь с админом", "Server disk full — contact admin"},
+	"file_too_large":       {"Fayl juda katta yoki parse xato", "Файл слишком большой или ошибка разбора", "File too large or parse error"},
+	"share_create_err":     {"Share yaratishda xato", "Ошибка создания ссылки", "Error creating link"},
+	"no_file_selected":     {"Fayl tanlanmagan", "Файл не выбран", "No file selected"},
+	"link_no_password":     {"Bu havola parolsiz", "Эта ссылка без пароля", "This link has no password"},
+	"not_available":        {"Mavjud emas", "Недоступно", "Not available"},
+	"file_required":        {"Fayl kerak", "Файл требуется", "File required"},
+	"bad_id":               {"Noto'g'ri ID", "Неверный ID", "Invalid ID"},
+	"preview_unsupported":  {"Bu fayl turini ko'rib bo'lmaydi", "Этот тип файла нельзя просмотреть", "This file type cannot be previewed"},
+	"not_found_generic":    {"Topilmadi", "Не найдено", "Not found"},
+	"user_not_found":       {"Foydalanuvchi topilmadi", "Пользователь не найден", "User not found"},
+	"backup_error":         {"Backup xato", "Ошибка резервной копии", "Backup error"},
+	"token_not_set":        {"Token sozlanmagan", "Токен не настроен", "Token not configured"},
+	"json_error":           {"JSON xato", "Ошибка JSON", "JSON error"},
+	"login_wrong":          {"Login yoki parol noto'g'ri", "Неверный логин или пароль", "Wrong username or password"},
+	"reg_short":            {"Login ≥3, parol ≥4 belgi", "Логин ≥3, пароль ≥4 символа", "Username ≥3, password ≥4 chars"},
+	"reg_invalid_username": {"Login faqat harf, raqam, . _ - bo'lishi mumkin", "Логин может содержать только буквы, цифры, . _ -", "Username may contain only letters, digits, . _ -"},
+	"reg_taken":            {"Bu login band", "Этот логин занят", "This username is taken"},
+	"reg_disabled":         {"Ro'yxatdan o'tish vaqtincha o'chirilgan", "Регистрация временно отключена", "Registration is temporarily disabled"},
+	"av_blocked":           {"Fayl(x)lar virusli deb topildi — yuklash bloklandi", "Файл(ы) определены как вирусные — загрузка заблокирована", "File(s) detected as malicious — upload blocked"},
+	"2fa_bad_code":         {"2FA kodi noto'g'ri", "Неверный код 2FA", "Invalid 2FA code"},
+	"2fa_not_setup":        {"2FA sozlanmagan", "2FA не настроена", "2FA is not configured"},
+	"db_error":             {"Ma'lumotlar bazasi xato", "Ошибка базы данных", "Database error"},
+}
+
+func detectLang(r *http.Request) int {
+	lang := strings.ToLower(r.Header.Get("Accept-Language"))
+	if strings.Contains(lang, "ru") {
+		return 1
+	}
+	if strings.Contains(lang, "en") {
+		return 2
+	}
+	return 0 // uz
+}
+
+// i18nErr — xato kalitini joriy tilga tarjima qilish
+func i18nErr(r *http.Request, key string) string {
+	msgs, ok := errMessages[key]
+	if !ok {
+		return key
+	}
+	return msgs[detectLang(r)]
+}
+
+// jsonErrI18n — Accept-Language'ga qarab JSON xato
+func jsonErrI18n(w http.ResponseWriter, r *http.Request, code int, key string) {
+	jsonErr(w, code, i18nErr(r, key))
+}
+
+// httpErrI18n — Accept-Language'ga qarab HTTP xato
+func httpErrI18n(w http.ResponseWriter, r *http.Request, msgKey string, code int) {
+	http.Error(w, i18nErr(r, msgKey), code)
+}
