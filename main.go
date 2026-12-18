@@ -113,8 +113,15 @@ func seedAdmin() {
 			b := make([]byte, 12)
 			crypto_rand.Read(b)
 			adminPW = hex.EncodeToString(b)
-			log.Printf("⚠ ADMIN_PASSWORD berilmagan — random admin parol: %s", adminPW)
-			log.Printf("⚠ Bu parolni saqlang yoki ADMIN_PASSWORD env bilan o'rnating!")
+			// Parol JURNALGA yozilmaydi (journalctl orqali ham o'qish mumkin
+			// edi). Faqat 0600 huquqli faylga yoziladi; admin uni o'qib,
+			// keyin o'chirib tashlashi yoki ADMIN_PASSWORD env belgilashi kerak.
+			pwFile := filepath.Join(cfg.DataDir, "admin-initial-password.txt")
+			if err := os.WriteFile(pwFile, []byte(adminPW+"\n"), 0600); err != nil {
+				log.Printf("⚠ ADMIN_PASSWORD berilmagan va boshlang'ich parol fayliga yozib bo'lmadi: %v", err)
+			} else {
+				log.Printf("⚠ ADMIN_PASSWORD berilmagan — boshlang'ich parol: %s (bir marta o'qing, so'ng o'chiring yoki ADMIN_PASSWORD env belgilang)", pwFile)
+			}
 		}
 		db.CreateUser("admin", adminPW, true)
 		if getEnv("ADMIN_PASSWORD", "") != "" {

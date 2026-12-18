@@ -4,36 +4,46 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin panel — FileShare</title>
-    <link rel="stylesheet" href="/static/style.css?v=41">
+    <link rel="stylesheet" href="/static/style.css?v=43">
     <link rel="stylesheet" href="/static/light.css?v=7">
     <link rel="stylesheet" href="/static/designs.css?v=7">
     <script src="/static/theme.js?v=3"></script>
     <script src="/static/design.js?v=5"></script>
-    <script src="/static/i18n.js?v=34"></script>
+    <script src="/static/i18n.js?v=35"></script>
 </head>
 <body>
     <div class="admin-layout">
+        <!-- Kichik ekran: menyuni ochish tugmasi -->
+        <button class="sidebar-open-btn" id="sidebarOpenBtn" onclick="openSidebar()" aria-label="Menyu" aria-controls="adminSidebar" aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <!-- Kichik ekran: panel ochilganda tashqariga bosish uchun -->
+        <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
         <!-- Chap sidebar -->
-        <aside class="admin-sidebar">
+        <aside class="admin-sidebar" id="adminSidebar">
             <div class="sidebar-brand">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 <span>Admin panel</span>
+                <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()" aria-controls="adminSidebar">
+                    <svg class="ic-collapse" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+                    <svg class="ic-expand" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+                </button>
             </div>
             <nav class="sidebar-nav">
-                <button class="tab active" onclick="showTab('overview')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> <span data-i18n="admin.tab.overview">Boshqaruv</span></button>
-                <button class="tab" onclick="showTab('shares')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> <span data-i18n="admin.tab.shares">Havolalar</span></button>
-                <button class="tab" onclick="showTab('users')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> <span data-i18n="admin.tab.users">Foydalanuvchilar</span></button>
-                <button class="tab" onclick="showTab('analytics')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> <span data-i18n="admin.tab.analytics">Tahlil</span></button>
-                <button class="tab" onclick="showTab('audit')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 14 8 14"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> <span data-i18n="admin.tab.audit">Audit</span></button>
-                <button class="tab" onclick="showTab('security')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="admin.tab.security">Xavfsizlik</span></button>
-                <button class="tab" onclick="showTab('telegram')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> <span data-i18n="admin.tab.telegram">Telegram</span></button>
-                <button class="tab" onclick="showTab('ips')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> <span data-i18n="admin.tab.ips">IP</span></button>
-                <button class="tab" onclick="showTab('search')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> <span data-i18n="admin.tab.search">Qidiruv</span></button>
-                <button class="tab" onclick="showTab('settings')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> <span data-i18n="admin.tab.settings">Sozlamalar</span></button>
+                <button class="tab active" data-i18n-title="admin.tab.overview" onclick="showTab('overview')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> <span data-i18n="admin.tab.overview">Boshqaruv</span></button>
+                <button class="tab" data-i18n-title="admin.tab.shares" onclick="showTab('shares')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> <span data-i18n="admin.tab.shares">Havolalar</span></button>
+                <button class="tab" data-i18n-title="admin.tab.users" onclick="showTab('users')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> <span data-i18n="admin.tab.users">Foydalanuvchilar</span></button>
+                <button class="tab" data-i18n-title="admin.tab.analytics" onclick="showTab('analytics')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> <span data-i18n="admin.tab.analytics">Tahlil</span></button>
+                <button class="tab" data-i18n-title="admin.tab.audit" onclick="showTab('audit')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 14 8 14"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> <span data-i18n="admin.tab.audit">Audit</span></button>
+                <button class="tab" data-i18n-title="admin.tab.security" onclick="showTab('security')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <span data-i18n="admin.tab.security">Xavfsizlik</span></button>
+                <button class="tab" data-i18n-title="admin.tab.telegram" onclick="showTab('telegram')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> <span data-i18n="admin.tab.telegram">Telegram</span></button>
+                <button class="tab" data-i18n-title="admin.tab.ips" onclick="showTab('ips')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> <span data-i18n="admin.tab.ips">IP</span></button>
+                <button class="tab" data-i18n-title="admin.tab.search" onclick="showTab('search')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> <span data-i18n="admin.tab.search">Qidiruv</span></button>
+                <button class="tab" data-i18n-title="admin.tab.settings" onclick="showTab('settings')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> <span data-i18n="admin.tab.settings">Sozlamalar</span></button>
             </nav>
             <div class="sidebar-footer">
                 <a href="/dashboard" class="tab tab-nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> <span data-i18n="nav.dashboard">Panelim</span></a>
-                <a href="/logout" class="tab tab-nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> <span data-i18n="nav.logout">Chiqish</span> ({{.User.Username}})</a>
+                <a href="/logout" class="tab tab-nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> <span data-i18n="nav.logout">Chiqish</span> <span class="logout-user">({{.User.Username}})</span></a>
             </div>
         </aside>
         <div class="admin-main">
@@ -533,6 +543,87 @@
             return '<div>' + fmtDateTime(exp) + '</div><div style="font-size:11px;color:#6b7280;margin-top:2px">' + timeStr + '</div>';
         }
 
+        /* ---------- Sidebar yig'ish / ochish ----------
+           Katta ekran (>=901px): 'sidebar-collapsed' — panel torayadi,
+           faqat ikonkalar qoladi (holat localStorage'da saqlanadi).
+           Kichik ekran (<=900px): 'sidebar-open' — panel ekrandan
+           tashqarida turadi, tugma bilan ustiga chiqariladi. */
+        const SIDEBAR_BP = 900;
+
+        function isNarrow() {
+            return window.innerWidth <= SIDEBAR_BP;
+        }
+
+        function syncSidebarButtons() {
+            const narrow = isNarrow();
+            const collapsed = document.body.classList.contains('sidebar-collapsed');
+            const open = document.body.classList.contains('sidebar-open');
+            const tog = document.getElementById('sidebarToggle');
+            const openBtn = document.getElementById('sidebarOpenBtn');
+            if (tog) {
+                // Mobil: tugma panelni YOPADI, katta ekranda — yig'adi/ochadi
+                const key = narrow ? 'admin.sidebar.collapse'
+                    : (collapsed ? 'admin.sidebar.expand' : 'admin.sidebar.collapse');
+                tog.setAttribute('data-i18n-title', key);
+                if (typeof t === 'function') tog.title = t(key);
+                tog.setAttribute('aria-expanded', String(narrow ? true : !collapsed));
+            }
+            if (openBtn) openBtn.setAttribute('aria-expanded', String(open));
+        }
+
+        function toggleSidebar() {
+            if (isNarrow()) {
+                closeSidebar();
+                return;
+            }
+            const collapsed = document.body.classList.toggle('sidebar-collapsed');
+            try { localStorage.setItem('sidebarCollapsed', collapsed ? '1' : '0'); } catch (e) {}
+            syncSidebarButtons();
+            // Panel kengaygach jadval balandligi qayta hisoblanadi
+            fitTableHeights();
+        }
+
+        function openSidebar() {
+            document.body.classList.add('sidebar-open');
+            syncSidebarButtons();
+        }
+
+        function closeSidebar() {
+            document.body.classList.remove('sidebar-open');
+            syncSidebarButtons();
+        }
+
+        // Holatni tiklash (katta ekran) va ekran o'lchami o'zgarganda
+        // mobil holatni tozalash — aks holda keng ekranda panel "yopiq"
+        // qolib ketadi yoki aksincha.
+        function initSidebar() {
+            let collapsed = false;
+            try { collapsed = localStorage.getItem('sidebarCollapsed') === '1'; } catch (e) {}
+            document.body.classList.toggle('sidebar-collapsed', collapsed && !isNarrow());
+            syncSidebarButtons();
+        }
+
+        let _lastNarrow = null;
+        window.addEventListener('resize', () => {
+            const narrow = isNarrow();
+            if (_lastNarrow !== narrow) {
+                _lastNarrow = narrow;
+                // Ekran o'lchami chegaradan o'tdi: mobil holatni tozalash
+                document.body.classList.remove('sidebar-open');
+                document.body.classList.toggle('sidebar-collapsed',
+                    narrow ? false : (function () {
+                        try { return localStorage.getItem('sidebarCollapsed') === '1'; } catch (e) { return false; }
+                    })());
+                syncSidebarButtons();
+            }
+            fitTableHeights();
+        });
+
+        // Esc — mobil panelni yopish
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.body.classList.contains('sidebar-open')) closeSidebar();
+        });
+
         function showTab(name, evt) {
             document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
             document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
@@ -540,6 +631,9 @@
             var btn = (evt && evt.target) ? evt.target.closest('.tab') : document.querySelector('[onclick*="' + name + '"]');
             if (btn) btn.classList.add('active');
             try { localStorage.setItem('adminTab', name); } catch(e) {}
+            // Mobil: menyu bandi tanlandi — panel yopiladi (aks holda
+            // tanlangan kontent ko'rinmay qoladi)
+            if (isNarrow()) closeSidebar();
             // Yangi tab yuqoridan ko'rinadi (oldingi tabda pastga scroll qilingan bo'lishi mumkin)
             window.scrollTo(0, 0);
             fitTableHeights();
@@ -854,9 +948,9 @@
                                 <button class="btn btn-small btn-secondary copy-btn" onclick="copyText('${window.location.origin}/s/${s.token}')" title="${t('share.copyLink')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
                             </div>
                         </td>
-                        <td>${s.username ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ' + s.username : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> ' + t('admin.shares.anon')}</td>
+                        <td>${s.username ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ' + escapeHtml(s.username) : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> ' + t('admin.shares.anon')}</td>
                         <td>${s.file_count}</td>
-                        <td>${(s.files || []).map(f => `<div title="${f.name}">${f.name}</div>`).join('') || '—'}</td>
+                        <td>${(s.files || []).map(f => `<div title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div>`).join('') || '—'}</td>
                         <td>${(s.files || []).reduce((a, f) => a + f.size, 0) ? formatSize((s.files || []).reduce((a, f) => a + f.size, 0)) : '—'}</td>
                         <td>${s.expires_at ? formatExpiry(s.expires_at) : t('admin.shares.never')}</td>
                         <td>${s.download_count}${s.max_downloads > 0 ? '/' + s.max_downloads : ''}</td>
@@ -920,15 +1014,15 @@
                 });
                 tbody.innerHTML = pageList.map(u => `
                     <tr>
-                        <td>${u.username}</td>
-                        <td>${u.full_name || '—'}</td>
-                        <td>${u.phone || '—'}</td>
-                        <td>${u.department || '—'}</td>
-                        <td>${u.position || '—'}</td>
+                        <td>${escapeHtml(u.username)}</td>
+                        <td>${escapeHtml(u.full_name) || '—'}</td>
+                        <td>${escapeHtml(u.phone) || '—'}</td>
+                        <td>${escapeHtml(u.department) || '—'}</td>
+                        <td>${escapeHtml(u.position) || '—'}</td>
                         <td>${u.is_admin ? '<span class="role-badge role-admin"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M3 20h18"/></svg> ' + t('admin.users.admin') + '</span>' : '<span class="role-badge role-user"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ' + t('admin.users.user') + '</span>'}</td>
                         <td>${fmtDate(u.created_at)}</td>
                         <td>
-                            <button class="btn btn-small btn-secondary" onclick="revokeSessions(${u.id}, '${u.username}')" title="${t('admin.common.logoutAll')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
+                            <button class="btn btn-small btn-secondary" data-uid="${Number(u.id) || 0}" data-uname="${escapeHtml(u.username)}" onclick="revokeSessions(this.dataset.uid, this.dataset.uname)" title="${t('admin.common.logoutAll')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
                             ${u.is_admin ? '' : `<button class="btn btn-small btn-danger" onclick="deleteUser(${u.id})" title="${t('admin.common.deleteShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>`}
                         </td>
                     </tr>`).join('');
@@ -1079,20 +1173,20 @@
             fetch('/admin/api/top').then(r => r.json()).then(tops => {
                 const el = document.getElementById('topList');
                 if (!tops || tops.length === 0) { el.textContent = t('admin.analytics.noData'); return; }
-                el.innerHTML = tops.map((t, i) => `
+                el.innerHTML = tops.map((x, i) => `
                     <div class="top-item">
                         <span class="top-rank">${i+1}.</span>
-                        <span class="top-name" title="${t.name}">${t.name}</span>
-                        <span class="top-count">${t.count}</span>
+                        <span class="top-name" title="${escapeHtml(x.name)}">${escapeHtml(x.name)}</span>
+                        <span class="top-count">${x.count}</span>
                     </div>`).join('');
             });
             fetch('/admin/api/types').then(r => r.json()).then(types => {
                 const el = document.getElementById('typeList');
                 if (!types || types.length === 0) { el.textContent = t('admin.analytics.noData'); return; }
-                el.innerHTML = types.map(t => `
+                el.innerHTML = types.map(x => `
                     <div class="top-item">
-                        <span class="top-name">${t.mime}</span>
-                        <span class="top-count">${t.count} — ${formatSize(t.size)}</span>
+                        <span class="top-name">${escapeHtml(x.mime)}</span>
+                        <span class="top-count">${x.count} — ${formatSize(x.size)}</span>
                     </div>`).join('');
             });
         }
@@ -1136,10 +1230,10 @@
                 tbody.innerHTML = logs.map(l => `
                     <tr>
                         <td>${fmtDateTime(l.created_at)}</td>
-                        <td>${l.user_name || l.username || '—'}</td>
-                        <td><span class="audit-action" title="${l.details || l.detail || ''}">${formatAuditAction(l.action)}</span></td>
-                        <td>${l.details || l.detail || '—'}</td>
-                        <td>${l.ip || '—'}</td>
+                        <td>${escapeHtml(l.user_name || l.username) || '—'}</td>
+                        <td><span class="audit-action" title="${escapeHtml(l.details || l.detail)}">${escapeHtml(formatAuditAction(l.action))}</span></td>
+                        <td>${escapeHtml(l.details || l.detail) || '—'}</td>
+                        <td>${escapeHtml(l.ip) || '—'}</td>
                     </tr>`).join('');
                 // Pager — barcha jadvallar bilan bir xil ko'rinish
                 const pager = document.getElementById('auditPager');
@@ -1333,10 +1427,10 @@
                 }
                 tbody.innerHTML = list.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map(e => `
                     <tr>
-                        <td><code>${e.ip}</code></td>
-                        <td>${e.comment || '—'}</td>
+                        <td><code>${escapeHtml(e.ip)}</code></td>
+                        <td>${escapeHtml(e.comment) || '—'}</td>
                         <td>${fmtDate(e.created_at)}</td>
-                        <td><button class="btn btn-small btn-danger" onclick="removeIP('${e.ip}')" title="${t('admin.common.deleteShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></td>
+                        <td><button class="btn btn-small btn-danger" data-ip="${escapeHtml(e.ip)}" onclick="removeIP(this.dataset.ip)" title="${t('admin.common.deleteShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></td>
                     </tr>`).join('');
             }).catch(() => {});
         }
@@ -1490,6 +1584,8 @@
 
         loadStats(); loadDaily(); loadShares(); loadUsers(); loadServerStatus(); loadAnalytics(); loadAudit(); loadTelegram(); loadIPs(); loadSettings(); loadOnline(); load2FAStatus();
         setInterval(() => { loadStats(); loadShares(); loadServerStatus(); loadOnline(); }, 15000);
+        // Sidebar holatini tiklash (yig'ilgan/xolati saqlangan)
+        initSidebar();
         // Jadval balandligini dastlabki holatga moslash (ma'lumot kelgach ham)
         fitTableHeights();
         setTimeout(fitTableHeights, 300);
@@ -1504,7 +1600,7 @@
                     if (users.length === 0) {
                         list.textContent = t('admin.server.noOnline');
                     } else {
-                        list.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="#10b981" style="vertical-align:-1px"><circle cx="12" cy="12" r="10"/></svg> ' + users.map(u => u.username + ' (' + u.sessions + ')').join(', ');
+                        list.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="#10b981" style="vertical-align:-1px"><circle cx="12" cy="12" r="10"/></svg> ' + users.map(u => escapeHtml(u.username) + ' (' + Number(u.sessions || 0) + ')').join(', ');
                     }
                 }
             }).catch(() => {});

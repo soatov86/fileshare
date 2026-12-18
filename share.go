@@ -117,15 +117,19 @@ func handleDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Limitni ATOMIK band qilamiz: tekshiruv va oshirish bir so'rovda,
+	// aks holda parallel yuklab olishlar limitdan oshib ketadi.
+	if !db.TryConsumeDownload(share.ID) {
+		httpErrI18n(w, r, "limit_reached", 403)
+		return
+	}
+
 	// Bitta fayl bo'lsa — to'g'ridan-to'g'ri; ko'p bo'lsa — zip
 	if len(files) == 1 {
 		f := files[0]
-		w.Header().Set("Content-Disposition", "attachment; filename=\""+f.OriginalName+"\"")
-		if f.MimeType != "" {
-			w.Header().Set("Content-Type", f.MimeType)
-		}
+		w.Header().Set("Content-Disposition", "attachment; filename=\""+contentDispositionName(f.OriginalName)+"\"")
+		w.Header().Set("Content-Type", safeDownloadContentType(f.MimeType))
 		http.ServeFile(w, r, filepath.Join(cfg.DataDir, f.StorageName))
-		db.IncrementShareDownloads(share.ID)
 		db.LogDownload(share.ID, f.ID, clientIP(r), r.UserAgent())
 		db.AddAudit(shareOwnerName(share.UserID), "download", fmt.Sprintf("file=%s share_id=%d", f.OriginalName, share.ID), clientIP(r))
 		return
@@ -137,7 +141,6 @@ func handleDownload(w http.ResponseWriter, r *http.Request) {
 	if err := writeZip(w, files, cfg.DataDir); err != nil {
 		log.Printf("ZIP xato: %v", err)
 	}
-	db.IncrementShareDownloads(share.ID)
 	db.LogDownload(share.ID, 0, clientIP(r), r.UserAgent())
 	db.AddAudit(shareOwnerName(share.UserID), "download", fmt.Sprintf("zip files=%d share_id=%d", len(files), share.ID), clientIP(r))
 }
@@ -201,8 +204,18 @@ func handlePreview(w http.ResponseWriter, r *http.Request) {
 
 	// If browser wants raw file (via ?raw=1), serve it directly
 	if r.URL.Query().Get("raw") == "1" {
-		w.Header().Set("Content-Type", mime)
-		w.Header().Set("Content-Disposition", "inline; filename=\""+f.OriginalName+"\"")
+		// Xavfsizlik: MIME foydalanuvchi yuklagan fayldan keladi. Uni
+		// o'zgarishsiz bersak, yuklangan .html yoki .svg fayl shu domenda
+		// inline ochilib, XSS bo'ladi (text/html ga nosniff yordam bermaydi).
+		// Shuning uchun faqat ko'rish uchun xavfsiz turlar inline qilinadi,
+		// qolgani matn sifatida yoki yuklab olishga yo'naltiriladi.
+		ct, inline := safePreviewContentType(mime)
+		w.Header().Set("Content-Type", ct)
+		disposition := "attachment"
+		if inline {
+			disposition = "inline"
+		}
+		w.Header().Set("Content-Disposition", disposition+"; filename=\""+contentDispositionName(f.OriginalName)+"\"")
 		http.ServeFile(w, r, filepath.Join(cfg.DataDir, f.StorageName))
 		return
 	}
@@ -278,6 +291,16 @@ func handleFolders(w http.ResponseWriter, r *http.Request) {
 	case "DELETE":
 		id, _ := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/folders/"), 10, 64)
 		if id > 0 {
+			// IDOR: papka faqat egasi (yoki admin) o'chirishi mumkin
+			owner, err := db.GetFolderOwnerID(id)
+			if err != nil {
+				jsonErrI18n(w, r, 404, "not_found")
+				return
+			}
+			if owner != u.ID && !u.IsAdmin {
+				jsonErrI18n(w, r, 403, "forbidden")
+				return
+			}
 			db.DeleteFolder(id)
 			db.AddAudit(u.Username, "folder_delete", fmt.Sprintf("folder_id=%d", id), clientIP(r))
 		}
@@ -294,6 +317,16 @@ func handleFolderFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/folder-files/"), 10, 64)
+	// IDOR: papka faqat egasiga (yoki admin) ko'rinadi
+	owner, err := db.GetFolderOwnerID(id)
+	if err != nil {
+		jsonErrI18n(w, r, 404, "not_found")
+		return
+	}
+	if owner != u.ID && !u.IsAdmin {
+		jsonErrI18n(w, r, 403, "forbidden")
+		return
+	}
 	files, _ := db.GetFolderFiles(id)
 	jsonOut(w, files)
 }

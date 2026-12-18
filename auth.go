@@ -146,9 +146,10 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 						ldapBindDN := db.GetSetting("ldap_bind_dn")
 						ldapBindPW, _ := decryptString(db.GetSetting("ldap_bind_password"))
 						if ldapURL != "" && ldapBase != "" && ldapBindDN != "" {
-							// LDAP filter: (sAMAccountName=username)
-							ldapFilter := "(sAMAccountName=" + username + ")"
-							log.Printf("[LDAP] searching attributes for %s with filter %s", username, ldapFilter)
+							// LDAP filter: (sAMAccountName=username) — qiymat
+							// RFC 4515 bo'yicha escape qilinadi (LDAP injection)
+							ldapFilter := "(sAMAccountName=" + escapeLDAPFilter(username) + ")"
+							log.Printf("[LDAP] searching attributes for %s", sanitizeLogLine(username))
 
 							// Use ldapsearch command (more reliable than manual BER parsing)
 							attrs, searchErr := ldapSearchViaCommand(ldapURL, ldapBindDN, ldapBindPW, ldapBase, ldapFilter, []string{"displayName", "telephoneNumber", "department", "title"})

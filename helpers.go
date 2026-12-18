@@ -6,12 +6,91 @@ import (
 	"html"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 )
 
 // ---------- Formatlash yordamchilari ----------
+
+// safePreviewContentType — preview (?raw=1) uchun Content-Type.
+// Kirish nuqtasi: MIME DB'dan keladi va uni yuklagan kishi tanlaydi
+// (http.DetectContentType + Content-Type header + kengaytma). Shuning uchun
+// faqat ko'rishga xavfsiz turlar ruxsat etiladi:
+//   - text/html va image/svg+xml — DOMENDA SKRIPT BAJARADI (nosniff
+//     text/html ga yordam bermaydi) → matn ko'rinishiga o'tkaziladi;
+//   - noma'lum tur → attachment bilan yuklab olishga beriladi.
+// inline=false bo'lsa fayl majburiy yuklab olinadi.
+func safePreviewContentType(mime string) (contentType string, inline bool) {
+	m := strings.ToLower(strings.TrimSpace(strings.Split(mime, ";")[0]))
+	switch {
+	case strings.HasPrefix(m, "image/"):
+		// SVG rasm emas — ichida skript bo'lishi mumkin
+		if m == "image/svg+xml" {
+			return "text/plain; charset=utf-8", true
+		}
+		return m, true
+	case m == "application/pdf":
+		return m, true
+	case strings.HasPrefix(m, "video/"), strings.HasPrefix(m, "audio/"):
+		return m, true
+	case strings.HasPrefix(m, "text/"):
+		if m == "text/html" {
+			return "text/plain; charset=utf-8", true
+		}
+		return m + "; charset=utf-8", true
+	case m == "application/json", m == "application/xml", m == "application/javascript":
+		return "text/plain; charset=utf-8", true
+	default:
+		return "application/octet-stream", false
+	}
+}
+
+// safeDownloadContentType — yuklab olish (attachment) uchun Content-Type.
+// Fayl attachment bo'lib berilsa ham, text/html va image/svg+xml ni o'z
+// holicha qaytarish xavfli: ayrim brauzerlar va veb-viewlar attachment'ni
+// ham ichida ochadi. Bunday turlar oktet oqimiga o'tkaziladi — brauzer
+// faylni baribir nom/kengaytma bo'yicha ochadi.
+func safeDownloadContentType(mime string) string {
+	m := strings.ToLower(strings.TrimSpace(strings.Split(mime, ";")[0]))
+	switch m {
+	case "text/html", "image/svg+xml", "application/xhtml+xml", "":
+		return "application/octet-stream"
+	}
+	if strings.HasPrefix(m, "text/") {
+		return m + "; charset=utf-8"
+	}
+	return m
+}
+
+// contentDispositionName — Content-Disposition: ... filename="X" uchun
+// X qismini qaytaradi (qavslarsiz). Ikki xato oldini oladi:
+//  1. `"` va CR/LF orqali sarlavhani buzish (header injection) — bu
+//     belgilar olib tashlanadi;
+//  2. yo'l komponentlari (`/`, `\`) nom orqali kirib kelishi.
+//
+// UTF-8 nomlar saqlanadi — brauzerlar RFC 5987 (filename*) bo'yicha ham
+// o'qiydi, lekin oddiy filename ham ko'p holda to'g'ri ishlaydi.
+func contentDispositionName(name string) string {
+	name = filepath.Base(filepath.ToSlash(name))
+	var b strings.Builder
+	for _, r := range name {
+		switch {
+		case r == '"', r == '\\', r == 0:
+			b.WriteByte('_')
+		case r < 0x20 || r == 0x7f:
+			b.WriteByte('_')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	out := b.String()
+	if out == "" || out == "." || out == ".." {
+		return "download"
+	}
+	return out
+}
 
 func humanSize(bytes int64) string {
 	const unit = 1024
@@ -123,6 +202,7 @@ var errMessages = map[string][3]string{
 	"wrong_password":       {"Parol noto'g'ri", "Неверный пароль", "Wrong password"},
 	"no_permission":        {"Admin huquqi yo'q", "Нет прав администратора", "No admin permission"},
 	"method_not_allowed":   {"Method not allowed", "Метод не разрешён", "Method not allowed"},
+	"forbidden":            {"Ruxsat yo'q", "Нет доступа", "Forbidden"},
 	"rate_limited":         {"Juda ko'p yuklash — 1 soatdan keyin urinib ko'ring", "Слишком много загрузок — попробуйте через час", "Too many uploads — try again in an hour"},
 		"login_too_many":       {"Juda ko'p urinish — 5 daqiqadan keyin qayta urinib ko'ring", "Слишком много попыток — попробуйте через 5 минут", "Too many attempts — try again in 5 minutes"},
 		"too_many_requests":    {"Juda ko'p so'rov — biroz kutib turing", "Слишком много запросов — подождите немного", "Too many requests — please wait"},

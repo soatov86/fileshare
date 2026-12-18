@@ -1,6 +1,14 @@
 // ===== Global =====
 let selectedFiles = [];
 
+// esc — ichilgan matnni HTML'ga xavfsiz joylashtirish (fayl/papka nomlari
+// foydalanuvchi nazoratida — ularni escape qilmaslik XSS ga olib keladi)
+function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
 // ===== DOM =====
 const dropZone = document.getElementById('dropZone');
 const fileInput = document.getElementById('fileInput');
@@ -60,7 +68,7 @@ function renderFileList() {
     const totalSize = selectedFiles.reduce((s, f) => s + f.size, 0);
     fileList.innerHTML = selectedFiles.map((f, i) => `
         <span class="file-chip" style="display:inline-flex;align-items:center;gap:6px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.25);border-radius:8px;padding:4px 10px;margin:2px 4px 2px 0;font-size:0.85rem;font-weight:600;color:var(--primary);">
-            ${f.name} <span style="opacity:0.7;font-weight:400;">(${formatSize(f.size)})</span>
+            ${esc(f.name)} <span style="opacity:0.7;font-weight:400;">(${formatSize(f.size)})</span>
             <button onclick="removeFile(${i})" title="${t('admin.common.deleteShort')}" style="background:none;border:none;cursor:pointer;color:var(--primary);font-size:14px;padding:0 2px;line-height:1;">&times;</button>
         </span>`).join('') +
         `<span style="font-size:0.8rem;color:#6b7280;margin-left:4px;">${selectedFiles.length} fayl · ${formatSize(totalSize)}</span>`;
@@ -93,7 +101,7 @@ function loadFolders() {
             if (!sel) return;
             const current = sel.value;
             sel.innerHTML = `<option value="0">${t('app.folderNone')}</option>` +
-                (folders || []).map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+                (folders || []).map(f => `<option value="${Number(f.id) || 0}">${esc(f.name)}</option>`).join('');
             sel.value = current;
         })
         .catch(() => {});

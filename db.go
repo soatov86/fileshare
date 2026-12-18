@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -139,6 +140,10 @@ func NewDB(path string) (*DB, error) {
 		size INTEGER NOT NULL,
 		mime_type TEXT DEFAULT '',
 		storage_name TEXT NOT NULL,
+		description TEXT DEFAULT '',
+		version INTEGER DEFAULT 1,
+		parent_id INTEGER DEFAULT 0,
+		folder_id INTEGER DEFAULT 0,
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 		FOREIGN KEY(share_id) REFERENCES shares(id)
 	);
@@ -160,9 +165,9 @@ func NewDB(path string) (*DB, error) {
 	CREATE INDEX IF NOT EXISTS idx_logs_share ON download_logs(share_id);
 	CREATE TABLE IF NOT EXISTS audit_logs (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		user_name TEXT DEFAULT '',
+		username TEXT DEFAULT '',
 		action TEXT NOT NULL,
-		details TEXT DEFAULT '',
+		detail TEXT DEFAULT '',
 		ip TEXT DEFAULT '',
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
@@ -218,7 +223,85 @@ func NewDB(path string) (*DB, error) {
 		conn.Exec("ALTER TABLE users ADD COLUMN totp_enabled INTEGER DEFAULT 0")
 	}
 
+	// Migratsiya: files jadvaliga versiya/papka ustunlari.
+	// Bu ustunlar kodda ishlatiladi (InsertFile, GetFile, GetFolderFiles),
+	// lekin ular CREATE TABLE'ga keyin qo'shilgan — eski va "yangi" bazalarda
+	// bo'lmasligi mumkin, shuning uchun bu yerda kafolatlanadi.
+	for _, c := range []struct{ name, ddl string }{
+		{"description", "ALTER TABLE files ADD COLUMN description TEXT DEFAULT ''"},
+		{"version", "ALTER TABLE files ADD COLUMN version INTEGER DEFAULT 1"},
+		{"parent_id", "ALTER TABLE files ADD COLUMN parent_id INTEGER DEFAULT 0"},
+		{"folder_id", "ALTER TABLE files ADD COLUMN folder_id INTEGER DEFAULT 0"},
+	} {
+		conn.QueryRow("SELECT COUNT(*) FROM pragma_table_info('files') WHERE name=?", c.name).Scan(&colCount)
+		if colCount == 0 {
+			if _, err := conn.Exec(c.ddl); err != nil {
+				conn.Close()
+				return nil, fmt.Errorf("files migratsiyasi (%s): %w", c.name, err)
+			}
+		}
+	}
+
+	// Migratsiya: audit_logs ustun nomlari. Dastlab user_name/details deb
+	// yaratilgan, kod esa username/detail deb yozadi va o'qiydi.
+	// Eski nomli ustun topilsa — yangi ustun qo'shib, ma'lumot ko'chiriladi.
+	if err := migrateAuditColumns(conn); err != nil {
+		conn.Close()
+		return nil, err
+	}
+
+	// So'rovlar ko'p bo'lgan ustunlarga indekslar
+	for _, idx := range []string{
+		"CREATE INDEX IF NOT EXISTS idx_shares_user ON shares(user_id)",
+		"CREATE INDEX IF NOT EXISTS idx_shares_expires ON shares(expires_at)",
+		"CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token)",
+		"CREATE INDEX IF NOT EXISTS idx_files_folder ON files(folder_id)",
+		"CREATE INDEX IF NOT EXISTS idx_files_parent ON files(parent_id)",
+		"CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at)",
+	} {
+		if _, err := conn.Exec(idx); err != nil {
+			log.Printf("[DB] indeks yaratib bo'lmadi: %v", err)
+		}
+	}
+
 	return &DB{conn: conn}, nil
+}
+
+// migrateAuditColumns — audit_logs'dagi eski ustun nomlarini (user_name,
+// details) kod kutadigan nomlarga (username, detail) o'tkazadi. Ma'lumot
+// saqlanadi: eski ustundan yangisiga ko'chiriladi.
+func migrateAuditColumns(conn *sql.DB) error {
+	has := func(col string) bool {
+		var n int
+		conn.QueryRow("SELECT COUNT(*) FROM pragma_table_info('audit_logs') WHERE name=?", col).Scan(&n)
+		return n > 0
+	}
+	// Yangi nomlar yo'q bo'lsa — qo'shamiz
+	if !has("username") {
+		if has("user_name") {
+			if _, err := conn.Exec("ALTER TABLE audit_logs ADD COLUMN username TEXT DEFAULT ''"); err != nil {
+				return fmt.Errorf("audit_logs.username: %w", err)
+			}
+			if _, err := conn.Exec("UPDATE audit_logs SET username = user_name WHERE username = '' OR username IS NULL"); err != nil {
+				return fmt.Errorf("audit_logs.username ko'chirish: %w", err)
+			}
+		} else if _, err := conn.Exec("ALTER TABLE audit_logs ADD COLUMN username TEXT DEFAULT ''"); err != nil {
+			return fmt.Errorf("audit_logs.username: %w", err)
+		}
+	}
+	if !has("detail") {
+		if has("details") {
+			if _, err := conn.Exec("ALTER TABLE audit_logs ADD COLUMN detail TEXT DEFAULT ''"); err != nil {
+				return fmt.Errorf("audit_logs.detail: %w", err)
+			}
+			if _, err := conn.Exec("UPDATE audit_logs SET detail = details WHERE detail = '' OR detail IS NULL"); err != nil {
+				return fmt.Errorf("audit_logs.detail ko'chirish: %w", err)
+			}
+		} else if _, err := conn.Exec("ALTER TABLE audit_logs ADD COLUMN detail TEXT DEFAULT ''"); err != nil {
+			return fmt.Errorf("audit_logs.detail: %w", err)
+		}
+	}
+	return nil
 }
 
 func (db *DB) Close() { db.conn.Close() }
@@ -253,14 +336,30 @@ func (db *DB) GetUser(username string) (*UserRecord, error) {
 		// empty password check skipped
 	}
 	u.PasswordHash = hash
+	// TOTP secret DB'da shifrlangan; decryptString "enc:" prefiksi bo'lmagan
+	// eski (ochiq) yozuvlarni o'zgarishsiz qaytaradi.
+	if u.TotpSecret != "" {
+		if plain, derr := decryptString(u.TotpSecret); derr == nil {
+			u.TotpSecret = plain
+		} else {
+			log.Printf("[DB] %s uchun TOTP secret ochib bo'lmadi: %v", u.Username, derr)
+			u.TotpSecret = ""
+		}
+	}
 	return u, nil
 }
 
 // ---------- 2FA (TOTP) ----------
 
-// SetUserTotpSecret — foydalanuvchiga TOTP secret o'rnatish (setup bosqichi)
+// SetUserTotpSecret — foydalanuvchiga TOTP secret o'rnatish (setup bosqichi).
+// Secret DB'da shifrlangan saqlanadi (LDAP bind paroli kabi) — ochiq matn
+// holda baza fayliga kirish olgan kishi 2FA'ni qayta tiklay olardi.
 func (db *DB) SetUserTotpSecret(username, secret string) error {
-	_, err := db.conn.Exec("UPDATE users SET totp_secret = ? WHERE username = ?", secret, username)
+	enc, err := encryptString(secret)
+	if err != nil {
+		return err
+	}
+	_, err = db.conn.Exec("UPDATE users SET totp_secret = ? WHERE username = ?", enc, username)
 	return err
 }
 
@@ -376,7 +475,9 @@ func (db *DB) CleanupOldSessions() {
 }
 
 func (db *DB) GetAllUsers() ([]UserRecord, error) {
-	rows, err := db.conn.Query("SELECT id, username, password_hash, is_admin, COALESCE(full_name,''), COALESCE(phone,''), COALESCE(department,''), COALESCE(position,''), COALESCE(totp_secret,''), COALESCE(totp_enabled,0), created_at FROM users ORDER BY created_at DESC")
+	// Ro'yxat uchida TOTP secret kerak emas — umuman o'qilmaydi
+	// ('' afzallik tanlanadi, Scan tartibi saqlanadi)
+	rows, err := db.conn.Query("SELECT id, username, password_hash, is_admin, COALESCE(full_name,''), COALESCE(phone,''), COALESCE(department,''), COALESCE(position,''), '', COALESCE(totp_enabled,0), created_at FROM users ORDER BY created_at DESC")
 	if err != nil {
 		return nil, err
 	}
@@ -518,8 +619,22 @@ func (db *DB) GetAllShares() ([]ShareRecord, error) {
 	return shares, nil
 }
 
-func (db *DB) IncrementShareDownloads(id int64) {
-	db.conn.Exec("UPDATE shares SET download_count = download_count + 1 WHERE id = ?", id)
+// TryConsumeDownload — yuklab olishni ATOMIK ravishda band qiladi.
+// Avval o'qib keyin oshirish (check-then-act) poygaga olib keladi: bir
+// vaqtda kelgan so'rovlar bir xil download_count'ni o'qib, limitdan oshib
+// ketadi. Bu yerda shart UPDATE ichida tekshiriladi va necha qator
+// yangilanganini qaytaramiz.
+// true — yuklab olish band qilindi; false — limit tugagan yoki xato.
+func (db *DB) TryConsumeDownload(id int64) bool {
+	res, err := db.conn.Exec(
+		`UPDATE shares SET download_count = download_count + 1
+		 WHERE id = ? AND (max_downloads = 0 OR download_count < max_downloads)`, id)
+	if err != nil {
+		log.Printf("[DB] TryConsumeDownload: %v", err)
+		return false
+	}
+	n, _ := res.RowsAffected()
+	return n == 1
 }
 
 func (db *DB) ExtendShare(id int64, days int) error {
@@ -968,6 +1083,24 @@ func (db *DB) DeleteFolder(id int64) error {
 	db.conn.Exec("UPDATE folders SET parent_id = 0 WHERE parent_id = ?", id)
 	_, err := db.conn.Exec("DELETE FROM folders WHERE id = ?", id)
 	return err
+}
+
+// GetFolderOwnerID — papkaning egasi (users.id). Papka topilmasa sql.ErrNoRows.
+func (db *DB) GetFolderOwnerID(id int64) (int64, error) {
+	var uid int64
+	err := db.conn.QueryRow("SELECT user_id FROM folders WHERE id = ?", id).Scan(&uid)
+	return uid, err
+}
+
+// GetFileOwnerID — fayl egasi: fayl qaysi share'ga tegishli bo'lsa, o'sha
+// share egasi. Topilmasa sql.ErrNoRows.
+func (db *DB) GetFileOwnerID(fileID int64) (int64, error) {
+	var uid sql.NullInt64
+	err := db.conn.QueryRow(`SELECT s.user_id FROM files f JOIN shares s ON s.id = f.share_id WHERE f.id = ?`, fileID).Scan(&uid)
+	if err != nil {
+		return 0, err
+	}
+	return uid.Int64, nil
 }
 
 func (db *DB) GetFolderFiles(folderID int64) ([]FileRecord, error) {

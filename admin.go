@@ -515,11 +515,26 @@ func handleServerStatus(w http.ResponseWriter, r *http.Request) {
 	jsonOut(w, result)
 }
 
-// handleFileVersions — fayl versiyalarini JSON qaytaradi
+// handleFileVersions — fayl versiyalarini JSON qaytaradi.
+// IDOR: versiyalar fayl nomini va izohni qaytaradi — ular faqat fayl
+// egasiga (yoki admin) ko'rsatiladi.
 func handleFileVersions(w http.ResponseWriter, r *http.Request) {
+	u := requireLogin(w, r)
+	if u == nil {
+		return
+	}
 	fileID, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/file-versions/"), 10, 64)
 	if err != nil {
 		jsonErrI18n(w, r, 400, "bad_id")
+		return
+	}
+	owner, err := db.GetFileOwnerID(fileID)
+	if err != nil {
+		jsonErrI18n(w, r, 404, "file_not_found")
+		return
+	}
+	if owner != u.ID && !u.IsAdmin {
+		jsonErrI18n(w, r, 403, "forbidden")
 		return
 	}
 	versions, err := db.GetFileVersions(fileID)

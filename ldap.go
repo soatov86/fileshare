@@ -174,6 +174,41 @@ func berLength(n int) []byte {
 }
 
 // ldapSearch — LDAP SearchRequest yuborish va atributlarni olish
+// escapeLDAPFilter — foydalanuvchi kiritgan qiymatni LDAP filtriga
+// xavfsiz joylashtirish (RFC 4515). Aks holda login maydoniga `*`, `)(`,
+// `\` kiritish filtr mantiqini o'zgartiradi (LDAP injection).
+func escapeLDAPFilter(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			b.WriteString("\\5c")
+		case '*':
+			b.WriteString("\\2a")
+		case '(':
+			b.WriteString("\\28")
+		case ')':
+			b.WriteString("\\29")
+		case 0:
+			b.WriteString("\\00")
+		default:
+			b.WriteByte(s[i])
+		}
+	}
+	return b.String()
+}
+
+// sanitizeLogLine — log'ga yoziladigan qatorni bir qatorga keltiradi
+// (yangi qator/CR orqali soxta log yozuvlari qo'shilishining oldini oladi).
+func sanitizeLogLine(s string) string {
+	s = strings.ReplaceAll(s, "\r", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+	if len(s) > 120 {
+		s = s[:120] + "…"
+	}
+	return s
+}
+
 func ldapSearch(url, bindDN, bindPassword, searchBase, filter string, attributes []string) (map[string]string, error) {
 	// Parse URL
 	var host string

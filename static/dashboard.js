@@ -1,4 +1,14 @@
 // dashboard.js — Panel sahifasi mantiqi
+
+// esc — HTML'ga joylanadigan har qanday tashqi (serverdan kelgan) matnni
+// escape qiladi. Fayl/papka nomlari, izohlar foydalanuvchi kiritgan matn —
+// ularni escape qilmaslik XSS ga olib keladi.
+function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
 function formatSize(bytes) {
     if (bytes === 0) return '0 B';
     const k = 1024;
@@ -31,7 +41,7 @@ function loadShares() {
                         </div>
                     </td>
                     <td>${s.file_count}</td>
-                    <td>${s.files ? s.files.join(', ') : '—'}</td>
+                    <td>${s.files ? s.files.map(esc).join(', ') : '—'}</td>
                     <td>${formatSize(s.total_size)}</td>
                     <td>${s.expires_at ? new Date(s.expires_at).toLocaleString() : t('home.expiry.never')}</td>
                     <td>${s.download_count}${s.max_downloads > 0 ? ' / ' + s.max_downloads : ''}</td>
@@ -129,11 +139,11 @@ function loadFoldersDash() {
                 return;
             }
             grid.innerHTML = folders.map(f => `
-                <div class="folder-card" onclick="showFolderFiles(${f.id}, '${f.name.replace(/'/g, "\\'")}')">
-                    <div class="folder-icon" style="color:${f.color}"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div>
-                    <div class="folder-name">${f.name}</div>
-                    <a href="/?folder=${f.id}" class="btn btn-small btn-primary folder-upload" onclick="event.stopPropagation()" title="${t('home.uploadShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></a>
-                    <button class="btn btn-small btn-danger folder-del" onclick="event.stopPropagation(); deleteFolderDash(${f.id})" title="${t('admin.common.deleteShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+                <div class="folder-card" data-fid="${Number(f.id) || 0}" data-fname="${esc(f.name)}" onclick="showFolderFiles(this.dataset.fid, this.dataset.fname)">
+                    <div class="folder-icon" style="color:${esc(f.color)}"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div>
+                    <div class="folder-name">${esc(f.name)}</div>
+                    <a href="/?folder=${Number(f.id) || 0}" class="btn btn-small btn-primary folder-upload" onclick="event.stopPropagation()" title="${t('home.uploadShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></a>
+                    <button class="btn btn-small btn-danger folder-del" data-fid="${Number(f.id) || 0}" onclick="event.stopPropagation(); deleteFolderDash(this.dataset.fid)" title="${t('admin.common.deleteShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                 </div>`).join('');
         })
         .catch(() => {
@@ -164,9 +174,11 @@ function deleteFolderDash(id) {
 }
 
 function showFolderFiles(id, name) {
-    currentFolderId = id;
+    // data-* dan kelgan qiymat satr — son sifatida saqlaymiz
+    // (createSubFolder `!currentFolderId` bilan tekshiradi)
+    currentFolderId = Number(id) || 0;
     document.getElementById('folderFiles').style.display = 'block';
-    document.getElementById('folderFilesTitle').innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> ' + name;
+    document.getElementById('folderFilesTitle').innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> ' + esc(name);
     document.getElementById('folderFilesBody').innerHTML = `<tr><td colspan="5">${t('dash.loading')}</td></tr>`;
     // Fayllar + ichki papkalar
     Promise.all([
@@ -179,8 +191,8 @@ function showFolderFiles(id, name) {
             // Ichki papkalar
             if (subFolders && subFolders.length > 0) {
                 html += subFolders.map(f => `
-                    <tr class="subfolder-row" onclick="showFolderFiles(${f.id}, '${f.name.replace(/'/g, "\\'")}')" style="cursor:pointer;">
-                        <td><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> <b>${f.name}</b></td>
+                    <tr class="subfolder-row" data-fid="${Number(f.id) || 0}" data-fname="${esc(f.name)}" onclick="showFolderFiles(this.dataset.fid, this.dataset.fname)" style="cursor:pointer;">
+                        <td><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> <b>${esc(f.name)}</b></td>
                         <td>—</td>
                         <td>—</td>
                         <td>—</td>
@@ -191,13 +203,13 @@ function showFolderFiles(id, name) {
             if (files && files.length > 0) {
                 html += files.map(f => `
                     <tr>
-                        <td>${f.original_name}</td>
-                        <td>${f.description || '—'}</td>
+                        <td>${esc(f.original_name)}</td>
+                        <td>${esc(f.description) || '—'}</td>
                         <td>${formatSize(f.size)}</td>
                         <td>
                             <div class="link-cell">
-                                <a href="/s/${f.share_token}" target="_blank" class="token-link" title="${window.location.origin}/s/${f.share_token}">${f.share_token}</a>
-                                <button class="btn btn-small btn-secondary copy-btn" onclick="copyText('${window.location.origin}/s/${f.share_token}')" title="${t('share.copyLink')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                                <a href="/s/${encodeURIComponent(f.share_token)}" target="_blank" class="token-link" title="${window.location.origin}/s/${f.share_token}">${esc(f.share_token)}</a>
+                                <button class="btn btn-small btn-secondary copy-btn" data-link="${esc(window.location.origin + '/s/' + f.share_token)}" onclick="copyText(this.dataset.link)" title="${t('share.copyLink')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
                             </div>
                         </td>
                         <td>${new Date(f.created_at).toLocaleDateString()}</td>

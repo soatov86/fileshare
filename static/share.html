@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fayl havolasi — FileShare</title>
-    <link rel="stylesheet" href="/static/style.css?v=41">
+    <link rel="stylesheet" href="/static/style.css?v=42">
     <link rel="stylesheet" href="/static/light.css?v=7">
     <link rel="stylesheet" href="/static/designs.css?v=7">
     <script src="/static/theme.js?v=3"></script>
     <script src="/static/design.js?v=5"></script>
-    <script src="/static/i18n.js?v=34"></script>
+    <script src="/static/i18n.js?v=35"></script>
 </head>
 <body>
     <div class="container">
@@ -74,6 +74,14 @@
     <script>
         const token = "{{.Token}}";
         const hasPassword = {{.HasPassword}};
+
+        // esc — serverdan kelgan matnni HTML'ga xavfsiz joylashtirish
+        // (fayl nomi va izoh foydalanuvchi kiritgan — escape qilmaslik XSS)
+        function esc(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
 
         function verifyPassword() {
             const password = document.getElementById('passwordInput').value;
@@ -168,7 +176,7 @@
                         body.innerHTML = `<p>${t('share.noVersions')}</p>`;
                     } else {
                         body.innerHTML = `<table class="versions-table"><thead><tr><th>${t('share.th.version')}</th><th>${t('share.th.size')}</th><th>${t('share.th.date')}</th><th>${t('share.th.comment')}</th><th></th></tr></thead><tbody>` +
-                            versions.map(v => `<tr${v.id === fileID ? ' class="current-version"' : ''}><td>v${v.version}</td><td>${formatSize(v.size)}</td><td>${new Date(v.created_at).toLocaleDateString()}</td><td>${v.description || '—'}</td><td><a href="/d/${token}/${v.id}" class="btn btn-small btn-primary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a></td></tr>`).join('') +
+                            versions.map(v => `<tr${v.id === fileID ? ' class="current-version"' : ''}><td>v${Number(v.version) || 0}</td><td>${formatSize(v.size)}</td><td>${new Date(v.created_at).toLocaleDateString()}</td><td>${esc(v.description) || '—'}</td><td><a href="/d/${encodeURIComponent(token)}/${Number(v.id) || 0}" class="btn btn-small btn-primary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a></td></tr>`).join('') +
                             '</tbody></table>';
                     }
                     modal.style.display = 'flex';
