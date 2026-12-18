@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -30,11 +31,25 @@ func getTGConfig() tgConfig {
 	}
 }
 
-// sendTelegram — Telegram Bot API orqali xabar yuborish
+// sendTelegram — Telegram Bot API orqali xabar yuborish.
+//
+// Xato matni foydalanuvchiga ko'rsatiladi (admin panel), shuning uchun u
+// ANIQ bo'lishi kerak: avval bu funksiya "telegram sozlanmagan" deb qaytardi
+// va panel buni "Ошибка JSON" deb ko'rsatardi — token kiritilmaganligi
+// yashirilib qolardi.
+//
+// MAXFIYLIK: xato matnida bot tokeni bo'lmasligi kerak — apiURL tokenni
+// o'z ichiga olgani uchun har qanday transport xatosi to'g'ridan-to'g'ri
+// qaytarilmaydi (token'ni almashtiramiz).
 func sendTelegram(text string) error {
 	cfg := getTGConfig()
-	if !cfg.Enabled || cfg.Token == "" || cfg.ChatID == "" {
-		return fmt.Errorf("telegram sozlanmagan")
+	switch {
+	case !cfg.Enabled:
+		return fmt.Errorf("bildirishnomalar o'chirilgan (yoqilgan tugmasini bosing)")
+	case cfg.Token == "":
+		return fmt.Errorf("bot tokeni kiritilmagan — @BotFather'dan oling va 'Saqlash' tugmasini bosing")
+	case cfg.ChatID == "":
+		return fmt.Errorf("chat ID kiritilmagan")
 	}
 
 	apiURL := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", cfg.Token)
@@ -45,17 +60,53 @@ func sendTelegram(text string) error {
 	}
 	body, _ := json.Marshal(payload)
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 12 * time.Second}
 	resp, err := client.Post(apiURL, "application/json", bytes.NewReader(body))
 	if err != nil {
-		return err
+		// Transport xatosi (DNS, taym-aut, TLS). Ko'pincha "internet yo'q"
+		// yoki api.telegram.org bloklangan degani.
+		return fmt.Errorf("api.telegram.org ga bo'linmadi: %s", redactToken(err.Error(), cfg.Token))
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != 200 {
-		return fmt.Errorf("telegram xato: %d", resp.StatusCode)
+	// Javobni o'qiymiz: Telegram xatoni ham 200 emas, ham 400 kod bilan
+	// qaytaradi, lekin har doim JSON tanasida "description" beradi.
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+	var tr struct {
+		OK          bool   `json:"ok"`
+		Description string `json:"description"`
+		ErrorCode   int    `json:"error_code"`
+	}
+	_ = json.Unmarshal(raw, &tr)
+
+	if !tr.OK {
+		msg := tr.Description
+		if msg == "" {
+			msg = fmt.Sprintf("HTTP %d", resp.StatusCode)
+		}
+		// Eng ko'p uchraydigan ikki holatni tushuntiramiz
+		switch {
+		case strings.Contains(msg, "Unauthorized") || tr.ErrorCode == 401:
+			return fmt.Errorf("bot tokeni noto'g'ri yoki bekor qilingan")
+		case strings.Contains(msg, "chat not found"):
+			return fmt.Errorf("chat topilmadi — ID to'g'riligini tekshiring va botga bir marta /start yuboring")
+		case strings.Contains(msg, "bot was blocked"):
+			return fmt.Errorf("bot siz tomoningizdan bloklangan")
+		}
+		return fmt.Errorf("%s", redactToken(msg, cfg.Token))
 	}
 	return nil
+}
+
+// redactToken — xato matnida token qolib ketmasligi kafolatlanadi
+func redactToken(s, token string) string {
+	if token != "" {
+		s = strings.ReplaceAll(s, token, "••••")
+	}
+	if len(s) > 200 {
+		s = s[:200] + "…"
+	}
+	return s
 }
 
 // ---------- Bildirishnoma shablonlari ----------
@@ -364,8 +415,12 @@ func handleTelegramAdmin(w http.ResponseWriter, r *http.Request) {
 		db.AddAudit("admin", "telegram_update", fmt.Sprintf("enabled=%s", r.FormValue("enabled")), clientIP(r))
 		jsonOut(w, map[string]bool{"ok": true})
 	case r.Method == "POST" && rest == "test":
+		// Eski kod har qanday muvaffaqiyatsizlikni "json_error" ("Ошибка
+		// JSON") deb qaytardi — haqiqiy sabab (token kiritilmagan, internet
+		// yo'q, chat topilmadi) yashirilib qolardi.
 		if err := notifyTest(); err != nil {
-			jsonErrI18n(w, r, 400, "json_error")
+			db.AddAudit("admin", "telegram_test_failed", err.Error(), clientIP(r))
+			jsonErr(w, 400, err.Error())
 			return
 		}
 		db.AddAudit("admin", "telegram_test", "", clientIP(r))

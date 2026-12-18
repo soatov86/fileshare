@@ -79,7 +79,9 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 			ldapURL := db.GetSetting("ldap_url")
 			ldapBase := db.GetSetting("ldap_base")
 			ldapUserDomain := db.GetSetting("ldap_user_domain")
-			log.Printf("[LDAP] login attempt: user=%s url=%s base=%s domain=%s", username, ldapURL, ldapBase, ldapUserDomain)
+			// Parolni va PII ni log'ga yozmaymiz (eski log user/url/base ni
+			// ochiq yuborardi).
+			log.Printf("[LDAP] login attempt: user=%s", sanitizeLogLine(username))
 			if ldapURL != "" {
 				ldapOK := false
 
@@ -118,10 +120,14 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 				// 4-usul: to'liq DN (CN=username,base)
 				if !ldapOK && ldapBase != "" {
 					var userDN string
+					// Login DN komponentlariga chiqmasligi uchun RFC 4514
+					// bo'yicha escape qilinadi: avval "CN=a,DC=x" ko'rinishidagi
+					// kiritilgan login DN'ni buzib, boshqa obyektga bind
+					// qilish mumkin edi.
 					if strings.Contains(ldapBase, "{username}") {
-						userDN = strings.Replace(ldapBase, "{username}", username, 1)
+						userDN = strings.Replace(ldapBase, "{username}", escapeLDAPDN(username), 1)
 					} else {
-						userDN = "CN=" + username + "," + ldapBase
+						userDN = "CN=" + escapeLDAPDN(username) + "," + ldapBase
 					}
 					_, e = ldapBind(ldapURL, userDN, password)
 					if e == nil {

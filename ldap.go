@@ -41,6 +41,182 @@ func ldapTLSConfig() *tls.Config {
 	return cfg
 }
 
+// berReadLength — BER uzunlik oktetini O'QIYDI (dekodlash).
+// Diqqat: bu faylda kodlash uchun berLength(n int) ham bor — nomlar
+// farq qiladi. Qaytaradi: (uzunlik, sarlavhadan keyin qolgan indeks, xato)
+func berReadLength(b []byte, i int) (int, int, error) {
+	if i >= len(b) {
+		return 0, 0, fmt.Errorf("BER: uzunlik oktet yo'q")
+	}
+	l := int(b[i])
+	i++
+	switch {
+	case l < 0x80:
+		return l, i, nil
+	case l == 0x80:
+		return 0, 0, fmt.Errorf("BER: aniqlanmagan uzunlik qo'llab-quvvatlanmaydi")
+	case l > 0x80 && l < 0x85:
+		n := l - 0x80
+		if i+n > len(b) {
+			return 0, 0, fmt.Errorf("BER: uzunlik oktetlari yetishmaydi")
+		}
+		val := 0
+		for k := 0; k < n; k++ {
+			val = val<<8 | int(b[i+k])
+		}
+		return val, i + n, nil
+	default:
+		return 0, 0, fmt.Errorf("BER: noto'g'ri uzunlik belgisi 0x%02X", l)
+	}
+}
+
+// berParseBindResult — LDAP BindResponse'ni TO'G'RI qayta ishlaydi.
+//
+// Eski kod buferda 0x0A 0x01 0x00 (resultCode=0) ketma-ketligini ISTALGAN
+// joydan qidirardi. Bu fail-open: server xato javobida (resultCode=49) shu
+// uch baytni matn yoki matchedDN ichida qaytarsa, noto'g'ri parol
+// "muvaffaqiyatli" deb o'qilardi. Soxta LDAP server bilan yozilgan test
+// (TestLDAPBindResponses/xabar_icida_nol_pattern) xatolikni isbotladi.
+//
+// Bu funksiya tuzilmani oktetma-oktet yurib ochadi va resultCode'ni faqat
+// BindResponse ichidagi aniq joyidan oladi.
+//
+// Qaytaradi: (resultCode, matchedDN, xato)
+func berParseBindResult(b []byte) (int, string, error) {
+	i := 0
+	// LDAPMessage ::= SEQUENCE { msgID, protocolOp, controls [0] OPTIONAL }
+	if i >= len(b) || b[i] != 0x30 {
+		return -1, "", fmt.Errorf("LDAP javob: tashqi SEQUENCE kutilmagan")
+	}
+	i++
+	var err error
+	tl, i, err := berReadLength(b, i)
+	if err != nil {
+		return -1, "", err
+	}
+	if tl < 0 || i+tl > len(b) {
+		return -1, "", fmt.Errorf("LDAP javob: tashqi SEQUENCE uzunligi yetishmaydi (%d > %d)", tl, len(b)-i)
+	}
+	// msgID
+	if i >= len(b) || b[i] != 0x02 {
+		return -1, "", fmt.Errorf("LDAP javob: msgID kutilmagan")
+	}
+	i++
+	mlen, i, err := berReadLength(b, i)
+	if err != nil {
+		return -1, "", err
+	}
+	// msgID qiymatidan o'tamiz. Chegara tekshiruvi majburiy: kesilgan yoki
+	// yolg'on uzunlikdagi javobda i massivdan chiqib ketadi (testda topilgan
+	// panic: index out of range).
+	if mlen < 0 || i+mlen > len(b) {
+		return -1, "", fmt.Errorf("LDAP javob: msgID uzunligi chegaradan tashqarida")
+	}
+	i += mlen
+	// BindResponse [APPLICATION 1] = 0x61
+	if i >= len(b) {
+		return -1, "", fmt.Errorf("LDAP javob: javob kesilgan (BindResponse yo'q)")
+	}
+	if b[i] != 0x61 {
+		return -1, "", fmt.Errorf("LDAP javob: BindResponse kutilmagan (topildi 0x%02X)", b[i])
+	}
+	i++
+	rlen, i, err := berReadLength(b, i)
+	if err != nil {
+		return -1, "", err
+	}
+	if rlen < 0 || i+rlen > len(b) {
+		return -1, "", fmt.Errorf("LDAP javob: BindResponse uzunligi chegaradan tashqarida")
+	}
+	end := i + rlen
+	// LDAPResult ::= SEQUENCE { resultCode ENUMERATED, matchedDN OCTET STRING, ... }
+	if i >= len(b) || b[i] != 0x30 {
+		return -1, "", fmt.Errorf("LDAP javob: LDAPResult kutilmagan")
+	}
+	i++
+	if _, i, err = berReadLength(b, i); err != nil {
+		return -1, "", err
+	}
+	if i+3 > len(b) || b[i] != 0x0A || b[i+1] != 0x01 {
+		return -1, "", fmt.Errorf("LDAP javob: resultCode (ENUMERATED) kutilmagan")
+	}
+	code := int(b[i+2])
+	i += 3
+	dn := ""
+	if i < end && b[i] == 0x04 {
+		i++
+		var dlen int
+		if dlen, i, err = berReadLength(b, i); err != nil {
+			return code, "", nil // DN muhim emas, kod yetarli
+		}
+		if dlen >= 0 && i+dlen <= len(b) {
+			dn = string(b[i : i+dlen])
+		}
+	}
+	return code, dn, nil
+}
+
+// checkLDAPResult — javobni o'qib, muvaffaqiyat/failure'ni aniq ajratadi
+func checkLDAPResult(resp []byte, what string) error {
+	code, dn, err := berParseBindResult(resp)
+	if err != nil {
+		return fmt.Errorf("%s javob o'qilmadi: %v", what, err)
+	}
+	if code != 0 {
+		return fmt.Errorf("%s: LDAP kodi %d (%s)", what, code, ldapResultText(code))
+	}
+	// Muvaffaqiyatli bind'da server odatda bog'langan DN'ni qaytaradi.
+	// Anonim (bo'sh parol) bind'da u bo'sh bo'ladi — shuni ham belgilaymiz.
+	_ = dn
+	return nil
+}
+
+func ldapResultText(code int) string {
+	switch code {
+	case 1:
+		return "operationalError"
+	case 7:
+		return "authMethodNotSupported"
+	case 48:
+		return "inappropriateAuthentication"
+	case 49:
+		return "parol yoki login noto'g'ri"
+	case 50:
+		return "foydalanuvchi bloklangan"
+	case 51:
+		return "parol muddati tugagan"
+	case 53:
+		return "server xavfsiz kanal talab qilmoqda"
+	default:
+		return fmt.Sprintf("xato kodi %d", code)
+	}
+}
+
+// escapeLDAPDN — DN komponentini RFC 4514 bo'yicha escape qiladi.
+// Eski kod "CN=" + username + "," + base ni escape'siz qurardi — login
+// tarkibida ',' yoki '=' bo'lsa DN boshqa obyektga aylanishi mumkin edi.
+// (Filter uchun escapeLDAPFilter allaqachon ishlatilgan edi.)
+func escapeLDAPDN(s string) string {
+	var sb strings.Builder
+	for i, r := range s {
+		switch r {
+		case ',', '+', '"', '\\', '<', '>', ';', '=':
+			sb.WriteByte('\\')
+			sb.WriteRune(r)
+		case '#', ' ':
+			if i == 0 {
+				sb.WriteByte('\\')
+			}
+			sb.WriteRune(r)
+		case '\x00':
+			sb.WriteString("\\00")
+		default:
+			sb.WriteRune(r)
+		}
+	}
+	return sb.String()
+}
+
 func ldapBind(url, bindDN, bindPassword string) (string, error) {
 	// LDAP URL: ldap://host:389 or ldaps://host:636
 	// Use LDAP simple bind via HTTP-like approach: we use net/ldap is not in stdlib.
@@ -50,6 +226,17 @@ func ldapBind(url, bindDN, bindPassword string) (string, error) {
 }
 
 func ldapSimpleBind(url, dn, password string) (string, error) {
+	// Bo'sh parol bilan simple bind — RFC 4513ga ko'ra ANONIM bind. Ko'p
+	// server (shu jumladan Samba va ba'zi AD konfiguratsiyalari) uni
+	// muvaffaqiyatli deb qaytaradi. Eski kod buni cheklamagani uchun
+	// "parolsiz" kirish mumkin edi — testda isbotlandi.
+	if strings.TrimSpace(dn) == "" {
+		return "", fmt.Errorf("LDAP: bind DN bo'sh")
+	}
+	if password == "" {
+		return "", fmt.Errorf("LDAP: parol bo'sh (anonim bind taqiqlangan)")
+	}
+
 	// Parse URL
 	var host string
 	var useTLS bool
@@ -95,22 +282,12 @@ func ldapSimpleBind(url, dn, password string) (string, error) {
 		return "", fmt.Errorf("LDAP javob xato: %v", err)
 	}
 
-	// Parse response: look for success (application 1) or error
-	resp := buf[:n]
-	// Simple check: LDAP result code 0 = success
-	// In BER: sequence -> integer(messageID) -> enum(appTag bindResponse=1) -> ...
-	// We check for the success indicator: 0x61 (BindResponse application tag) followed by result 0
-	if len(resp) > 10 && resp[0] == 0x30 {
-		// Find the result code - it's after the enum tag 0x61 (or 0x65 for extended)
-		// Simple heuristic: look for 0x0A 0x01 0x00 pattern (result code 0 = success)
-		for i := 0; i < len(resp)-2; i++ {
-			if resp[i] == 0x0A && resp[i+1] == 0x01 && resp[i+2] == 0x00 {
-				return dn, nil // success
-			}
-		}
-		return "", fmt.Errorf("LDAP parol noto'g'ri")
+	// Javobni TO'G'RI qayta ishlash (eski: buferda 0x0A 0x01 0x00 qidirish
+	// edi — xato javobdagi shu baytlar "muvaffaqiyat" deb o'qilardi)
+	if err := checkLDAPResult(buf[:n], "bind"); err != nil {
+		return "", err
 	}
-	return "", fmt.Errorf("LDAP javob o'qilmadi")
+	return dn, nil
 }
 
 func buildLDAPBindRequest(dn, password string) []byte {
@@ -251,9 +428,10 @@ func ldapSearch(url, bindDN, bindPassword, searchBase, filter string, attributes
 	if err != nil || n == 0 {
 		return nil, fmt.Errorf("LDAP bind javob xato: %v", err)
 	}
-	resp := buf[:n]
-	if !bytes.Contains(resp, []byte{0x0A, 0x01, 0x00}) {
-		return nil, fmt.Errorf("LDAP bind muvaffaqiyatsiz")
+	// Eski: bytes.Contains(resp, {0x0A,0x01,0x00}) — xuddi shu fail-open
+	// xatolik. Endi tuzilma bo'yicha to'g'ri o'qiladi.
+	if err := checkLDAPResult(buf[:n], "bind"); err != nil {
+		return nil, err
 	}
 
 	// 2. SearchRequest

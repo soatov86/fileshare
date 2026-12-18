@@ -20,15 +20,20 @@ import (
 // Sozlamalar: Admin → Sozlamalar → Rasm siqish (DB'da saqlanadi)
 
 // compressImage — faylni siqish. Rasm bo'lmasa — o'zgarmas qaytaradi.
-// Qaytarish: (yangi hajm, siqilganmi, xato)
-func compressImage(path string) (int64, bool, error) {
+//
+// Qaytarish: (yakuniy fayl yo'li, hajm, siqilganmi, xato).
+// Birinchi qiymat majburiy qaytariladi, chunki PNG→JPEG o'tishda fayl nomi
+// o'zgaradi — chaqiruvchi uni taxmin qilmasligi kerak (eski kod
+// `filepath.Ext(path) != ".jpg"` bilan tekshirib, DB'dagi storage_name'ni
+// ba'zan yangilamas edi; natijada panelda ko'rinadigan fayl 404 berardi).
+func compressImage(path string) (string, int64, bool, error) {
 	ext := strings.ToLower(filepath.Ext(path))
 
 	// Faqat rasm turlari
 	switch ext {
 	case ".jpg", ".jpeg", ".png", ".webp":
 	default:
-		return 0, false, nil
+		return path, 0, false, nil
 	}
 
 	// DB'dan sozlamalarni olish
@@ -54,14 +59,14 @@ func compressImage(path string) (int64, bool, error) {
 	// Faylni o'qish
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return 0, false, err
+		return path, 0, false, err
 	}
 
 	origSize := int64(len(data))
 
 	// O'lchami kichik bo'lsa — siqish shart emas
 	if origSize < int64(thresholdKB)*1024 {
-		return origSize, false, nil
+		return path, origSize, false, nil
 	}
 
 	// Dekodlash
@@ -75,7 +80,7 @@ func compressImage(path string) (int64, bool, error) {
 		img, err = webp.Decode(bytes.NewReader(data))
 	}
 	if err != nil {
-		return origSize, false, nil // buzilgan fayl — o'zgartirmaslik
+		return path, origSize, false, nil // buzilgan fayl — o'zgartirmaslik
 	}
 
 	// O'lchamni kamaytirish (agar katta bo'lsa)
@@ -87,56 +92,74 @@ func compressImage(path string) (int64, bool, error) {
 		w, h = bounds.Dx(), bounds.Dy()
 	}
 
-	// Siqilgan faylni yaratish
+	// Siqilgan faylni yaratish.
+	//
+	// DIQQAT — bu yerda avval MA'LUMOT YO'QOLISHI xatosi bor edi: PNG→JPEG
+	// o'tishda fayl avval Rename bilan .jpg ga ko'chirilardi, keyin yozilardi,
+	// agar siqilgan hajm aslidan KATTA chiqsa esa `os.Remove(newPath)` asl
+	// faylni o'chirar, undan keyingi `os.Rename(newPath, path)` esa allaqachon
+	// yo'q bo'lgan faylga urinardi (izoh "asl fayl joyida" derdi, lekin u
+	// yo'q edi). Natijada fayl butunlay yo'qolardi, DB'da esa 404 beradigan
+	// yozuv qolardi.
+	//
+	// Yangi qoida: asl fayl faqat yangi fayl muvaffaqiyatli yozilganidan
+	// KEYIN o'chiriladi. Siqish foyda bermasa — hech narsaga tegilmaydi.
+	// PNG → JPEG konversiyasi OLIB TASHLANDI. Sabablari:
+	//
+	//  1. U amalda O'LIK edi: hasAlpha() `case *image.RGBA: return true`
+	//     degani uchun PNG dekodlangan rasm deyarli har doim "alpha bor"
+	//     hisoblanardi va konversiya hech qachon bajarilmas edi.
+	//  2. U xavfli edi: faollashsa yuqoridagi ma'lumot yo'qolishi xatosini
+	//     keltirib chiqarardi, shuningdek shaffof fonli PNG'larda fon
+	//     qora/oq bo'lib buzilardi (ziyonsiz almashtirish emas).
+	//
+	// Shuning uchun PNG PNG bo'lib qoladi (shaffoflik saqlanadi), JPEG va
+	// WEBP esa JPEG sifatida qayta siqiladi. Fayl nomi endi O'ZGARMAYDI —
+	// DB'dagi storage_name har doim diskdagi faylga mos qoladi.
 	var buf bytes.Buffer
-	if ext == ".png" {
-		// PNG — transparentlik mumkin, lekin JPEG sifatli siqish afzal
-		// Agar rasmda alpha bor bo'lsa — PNG sifatida, yo'q bo'lsa JPEG
-		if hasAlpha(img) {
-			if err := png.Encode(&buf, img); err != nil {
-				return origSize, false, nil
-			}
-		} else {
-			if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: quality}); err != nil {
-				return origSize, false, nil
-			}
-			// PNG dan JPEG ga o'tish — fayl nomini yangilash kerak
-			newPath := strings.TrimSuffix(path, filepath.Ext(path)) + ".jpg"
-			if err := os.Rename(path, newPath); err != nil {
-				return origSize, false, nil
-			}
-			if err := os.WriteFile(newPath, buf.Bytes(), 0644); err != nil {
-				return origSize, false, nil
-			}
-			newSize := int64(len(buf.Bytes()))
-			if newSize < origSize {
-				return newSize, true, nil
-			}
-			// Siqilgan katta bo'lsa — asl faylni qaytarish
-			os.Remove(newPath)
-			os.Rename(newPath, path) // nomni qaytarish (rename xato bo'lsa ham asl fayl joyida)
-			return origSize, false, nil
+	target := path
+	switch ext {
+	case ".png":
+		if err := png.Encode(&buf, img); err != nil {
+			return path, origSize, false, nil
 		}
-	} else {
+	default: // .jpg, .jpeg, .webp
 		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: quality}); err != nil {
-			return origSize, false, nil
+			return path, origSize, false, nil
 		}
 	}
 
 	newSize := int64(len(buf.Bytes()))
 
-	// Siqilgan fayl aslidan katta bo'lsa — o'zgartirmaslik
+	// Siqilgan fayl aslidan katta bo'lsa — HICH NARSAGA TEGILMAYMIZ
 	if newSize >= origSize {
-		return origSize, false, nil
+		return path, origSize, false, nil
 	}
 
-	// Yozish
-	if err := os.WriteFile(path, buf.Bytes(), 0644); err != nil {
-		return origSize, false, nil
+	// Avval yangi faylni yozamiz (kerak bo'lsa alohida nomga)
+	if err := os.WriteFile(target, buf.Bytes(), 0644); err != nil {
+		if target != path {
+			os.Remove(target) // yarim yozilgan nusxani qoldirmaymiz
+		}
+		return path, origSize, false, nil
+	}
+	// Yozilganini tasdiqlaymiz
+	if st, err := os.Stat(target); err != nil || st.Size() != newSize {
+		if target != path {
+			os.Remove(target)
+		}
+		return path, origSize, false, nil
+	}
+	// Endigina asl faylni o'chirish XAVFSIZ
+	if target != path {
+		if err := os.Remove(path); err != nil {
+			log.Printf("⚠ Rasm siqildi, lekin eski nusxa o'chirilmadi (%s): %v", filepath.Base(path), err)
+		}
 	}
 
-	log.Printf("🗜 Rasm siqildi: %s (%s → %s)", filepath.Base(path), humanSize(origSize), humanSize(newSize))
-	return newSize, true, nil
+	log.Printf("🗜 Rasm siqildi: %s → %s (%s → %s)", filepath.Base(path), filepath.Base(target),
+		humanSize(origSize), humanSize(newSize))
+	return target, newSize, true, nil
 }
 
 // resizeImage — rasmni maksimal o'lchamgacha kamaytirish (bilinear, sodda)
@@ -195,25 +218,25 @@ func hasAlpha(img image.Image) bool {
 
 // compressUploadedFile — upload paytida chaqiriladi
 // Qaytarish: (yangi storage nomi, yangi hajm, siqilganmi)
+//
+// Yakuniy nomni compressImage o'zi aytadi: eski kod nomni `os.Stat` bilan
+// "taxmin" qilardi va noto'g'ri bo'lsa DB'ga eski (endik mavjud bo'lmagan)
+// nom yozilardi.
 func compressUploadedFile(storageName, originalName string) (string, int64, bool) {
 	path := filepath.Join(cfg.DataDir, storageName)
-	newSize, compressed, err := compressImage(path)
+	finalPath, newSize, compressed, err := compressImage(path)
 	if err != nil {
 		return storageName, 0, false
 	}
 	if !compressed {
 		return storageName, newSize, false
 	}
-	// PNG → JPEG o'tgan bo'lsa, nom o'zgargan bo'lishi mumkin
-	finalName := storageName
-	if strings.ToLower(filepath.Ext(path)) != ".jpg" && strings.ToLower(filepath.Ext(path)) != ".jpeg" {
-		// Fayl mavjudligini tekshirish
-		if _, err := os.Stat(path); os.IsNotExist(err) {
-			// PNG dan JPEG ga o'tgan — yangi nom
-			finalName = strings.TrimSuffix(storageName, filepath.Ext(storageName)) + ".jpg"
-		}
+	finalName, err := filepath.Rel(cfg.DataDir, finalPath)
+	if err != nil || strings.Contains(finalName, "..") {
+		// kutilmagan holat — xavfsiz variant: eski nom
+		return storageName, newSize, true
 	}
-	return finalName, newSize, true
+	return filepath.ToSlash(finalName), newSize, true
 }
 
 var _ = fmt.Sprintf // import saqlash uchun
