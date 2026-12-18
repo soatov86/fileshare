@@ -3,7 +3,9 @@
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"mime"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -116,7 +118,8 @@ func handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAdminUserAction(w http.ResponseWriter, r *http.Request) {
-	if requireAdmin(w, r) == nil {
+	admin := requireAdmin(w, r)
+	if admin == nil {
 		return
 	}
 	rest := strings.TrimPrefix(r.URL.Path, "/admin/api/user/")
@@ -129,6 +132,54 @@ func handleAdminUserAction(w http.ResponseWriter, r *http.Request) {
 		db.DeleteUser(id)
 		db.AddAudit("admin", "user_delete", fmt.Sprintf("user=%s id=%d", uname, id), clientIP(r))
 		jsonOut(w, map[string]bool{"ok": true})
+		return
+	}
+	// POST /admin/api/user/{id}/password — parolni almashtirish.
+	//
+	// Faqat admin (yuqoridagi requireAdmin). Jiddiy xavfsizlik talabi:
+	// parol almashtirilganda foydalanuvchining BARCHA sessiyalari bekor
+	// qilinadi — aks holda eski parolni bilgan hujumchi sessiyasi tirik
+	// qolardi. 2FA yoqilgan bo'lsa u ham o'chiriladi: TOTP kaliti eski
+	// egasiga tegishli, parolni almashtirgan kishi uni tiklay olmaydi.
+	if r.Method == "POST" && len(parts) > 1 && parts[1] == "password" {
+		target, err := db.GetUserByID(id)
+		if err != nil {
+			jsonErrI18n(w, r, 404, "user_not_found")
+			return
+		}
+		r.ParseForm()
+		newPW := r.FormValue("password")
+		if len(newPW) < 8 {
+			jsonErrI18n(w, r, 400, "password_too_short")
+			return
+		}
+		if err := db.SetPassword(id, newPW); err != nil {
+			log.Printf("[ADMIN] %s parolini o'rnatib bo'lmadi: %v", target.Username, err)
+			jsonErrI18n(w, r, 500, "db_error")
+			return
+		}
+		// Parol bilan bog'liq barcha holatlar qayta boshlanadi
+		revoked := db.RevokeAllSessions(target.Username)
+		totpOff := false
+		if target.TotpEnabled {
+			db.conn.Exec("UPDATE users SET totp_enabled = 0, totp_secret = '' WHERE id = ?", id)
+			totpOff = true
+		}
+		// Audit'da parolning o'zi YO'Q — faqat kim, kimga va qachon
+		db.AddAudit("admin", "user_password_reset",
+			fmt.Sprintf("target=%s id=%d sessions_revoked=%d totp_reset=%v", target.Username, id, revoked, totpOff),
+			clientIP(r))
+		jsonOut(w, map[string]interface{}{
+			"ok":           true,
+			"revoked":      revoked,
+			"totp_reset":   totpOff,
+			"auth_source":  target.AuthSource,
+			"was_ldap":     target.AuthSource == "ldap",
+			"had_local_pw": target.HasLocalPassword,
+			// O'z parolini almashtirgan admin ham chiqib ketadi (sessiyasi
+			// bekor qilindi) — frontend shunda panelni /login ga olib chiqadi
+			"self":         admin != nil && admin.ID == target.ID,
+		})
 		return
 	}
 	// POST /admin/api/user/{id}/revoke — barcha sessiyalarni bekor qilish
@@ -731,23 +782,62 @@ func handleAdminSearch(w http.ResponseWriter, r *http.Request) {
 	jsonOut(w, result)
 }
 
+// isValidIPOrCIDR — allowlist yozuvi haqiqiy IP yoki CIDR ekanligini tekshiradi
+func isValidIPOrCIDR(s string) bool {
+	if s == "" {
+		return false
+	}
+	if strings.Contains(s, "/") {
+		_, _, err := net.ParseCIDR(s)
+		return err == nil
+	}
+	return net.ParseIP(s) != nil
+}
+
+// ipMatches — entry (IP yoki CIDR) berilgan IP'ga mos keladimi
+func ipMatches(entry, ip string) bool {
+	entry = strings.TrimSpace(entry)
+	parsed := net.ParseIP(ip)
+	if parsed == nil || entry == "" {
+		return false
+	}
+	if strings.Contains(entry, "/") {
+		_, n, err := net.ParseCIDR(entry)
+		return err == nil && n.Contains(parsed)
+	}
+	return entry == ip
+}
+
 // handleAdminIPs — IP allowlist
 func handleAdminIPs(w http.ResponseWriter, r *http.Request) {
 	if requireAdmin(w, r) == nil {
 		return
 	}
 	if r.Method == "POST" {
-		ip := r.FormValue("ip")
+		ip := strings.TrimSpace(r.FormValue("ip"))
 		comment := r.FormValue("comment")
-		if ip == "" {
+		// IP yoki CIDR bo'lishi shart: noto'g'ri yozuv ro'yxatga tushsa,
+		// u hech qachon mos kelmaydi va panelga kirishni buzadi.
+		if !isValidIPOrCIDR(ip) {
 			jsonErrI18n(w, r, 400, "bad_ip")
 			return
+		}
+		// Lockout oldini olish: ro'yxat bo'sh bo'lsa (ya'ni cheklov endi
+		// yoqiladi) va admin o'z IP'sini kiritmagan bo'lsa, joriy IP
+		// avtomatik qo'shiladi — aks holda admin o'zini ham blokib qo'yardi.
+		myIP := clientIP(r)
+		if len(ipAllowlist()) == 0 && !ipMatches(ip, myIP) {
+			if _, err := db.conn.Exec(`INSERT OR REPLACE INTO ip_allowlist (ip, comment) VALUES (?, ?)`,
+				myIP, "avtomatik (joriy admin) — lockout oldini olish"); err != nil {
+				log.Printf("[IP] joriy admin IP qo'shib bo'lmadi: %v", err)
+			}
 		}
 		_, err := db.conn.Exec(`INSERT OR REPLACE INTO ip_allowlist (ip, comment) VALUES (?, ?)`, ip, comment)
 		if err != nil {
 			jsonErrI18n(w, r, 500, "db_error")
 			return
 		}
+		invalidateIPAllowlist()
 		db.AddAudit("admin", "ip_add", fmt.Sprintf("ip=%s comment=%s", ip, comment), clientIP(r))
 		jsonOut(w, map[string]string{"ok": "added"})
 		return
@@ -785,11 +875,39 @@ func handleAdminIPAction(w http.ResponseWriter, r *http.Request) {
 		jsonErrI18n(w, r, 400, "bad_ip")
 		return
 	}
+	// O'zini bloklab qo'ymaslik: bu IP o'chirilgandan keyin ro'yxat bo'sh
+	// qolmasa (ya'ni cheklov davom etsa) va admin boshqa IP'da kirib
+	// turmasa — o'chirishga yo'l qo'ymaymiz.
+	myIP := clientIP(r)
+	var remaining []string
+	if rows, err := db.conn.Query(`SELECT ip FROM ip_allowlist WHERE ip <> ?`, ip); err == nil {
+		for rows.Next() {
+			var e string
+			if rows.Scan(&e) == nil {
+				remaining = append(remaining, e)
+			}
+		}
+		rows.Close()
+	}
+	if len(remaining) > 0 {
+		stillOK := false
+		for _, e := range remaining {
+			if ipMatches(e, myIP) {
+				stillOK = true
+				break
+			}
+		}
+		if !stillOK {
+			jsonErrI18n(w, r, 400, "ip_self_lockout")
+			return
+		}
+	}
 	_, err := db.conn.Exec(`DELETE FROM ip_allowlist WHERE ip = ?`, ip)
 	if err != nil {
 		jsonErrI18n(w, r, 500, "db_error")
 		return
 	}
+	invalidateIPAllowlist()
 	db.AddAudit("admin", "ip_remove", fmt.Sprintf("ip=%s", ip), clientIP(r))
 	jsonOut(w, map[string]string{"ok": "deleted"})
 }

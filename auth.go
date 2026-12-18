@@ -133,10 +133,13 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 
 				if ldapOK {
 					log.Printf("[LDAP] SUCCESS: user=%s", username)
+					// Kirish manbai — admin panelda parol almashtirish
+					// ogohlantirishi uchun ("bu foydalanuvchi AD orqali kiradi")
+					db.MarkAuthSource(username, "ldap")
 					// LDAP muvaffaqiyatli — lokal foydalanuvchini topish yoki yaratish
 					u, err = db.GetUser(username)
 					if err != nil {
-						_, createErr := db.CreateUser(username, randomToken(), false)
+						_, createErr := db.CreateLDAPUser(username)
 						if createErr == nil {
 							u, err = db.GetUser(username)
 						} else {
@@ -146,7 +149,7 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 					// Eski o'chirilgan hisob bo'lsa (username band) — qayta yaratish
 					if err != nil && u == nil {
 						db.conn.Exec("UPDATE users SET username = username || '-old-' || CAST(id AS TEXT) WHERE username = ?", username)
-						_, createErr := db.CreateUser(username, randomToken(), false)
+						_, createErr := db.CreateLDAPUser(username)
 						if createErr == nil {
 							u, err = db.GetUser(username)
 						} else {
@@ -191,6 +194,10 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		// LDAP ishlamasa yoki yoqilmagan bo'lsa — oddiy parol tekshiruvi
 		if err != nil || u == nil {
 			u, err = db.CheckPassword(username, password)
+			if err == nil && u != nil {
+				// Lokal parol bilan kirdi — panelda "lokal parol" holati
+				db.MarkAuthSource(username, "local")
+			}
 		}
 
 		if err != nil {

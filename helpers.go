@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -132,15 +134,95 @@ func isLimitReached(s ShareRecord) bool {
 	return s.MaxDownloads > 0 && s.DownloadCount >= s.MaxDownloads
 }
 
-func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		return strings.Split(xff, ",")[0]
+// trustedProxyNets — qaysi manbalardan kelgan X-Forwarded-For sarlavhasiga
+// ISHONISH mumkin. Avval istalgan mijoz XFF o'rnatib, o'z IP'sini
+// soxtalashta olardi: rate limit, login bloki va audit jurnali aldashlardi.
+// (Auditda bu amalda tasdiqlandi: audit'ga soxta 203.0.113.78 yozilgan.)
+// TRUSTED_PROXIES env: vergul bilan CIDR yoki IP ro'yxati. Bo'sh bo'lsa —
+// XFF umuman o'qilmaydi, haqiqiy ulanish IP'si ishlatiladi.
+var trustedProxyNets = parseTrustedProxies(getEnv("TRUSTED_PROXIES", ""))
+
+func parseTrustedProxies(s string) []*net.IPNet {
+	var nets []*net.IPNet
+	for _, part := range strings.Split(s, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if !strings.Contains(part, "/") {
+			if ip := net.ParseIP(part); ip != nil {
+				if ip.To4() != nil {
+					part += "/32"
+				} else {
+					part += "/128"
+				}
+			} else {
+				log.Printf("⚠ TRUSTED_PROXIES: noto'g'li IP/CIDR e'tiborsiz qoldirildi: %q", part)
+				continue
+			}
+		}
+		if _, n, err := net.ParseCIDR(part); err == nil {
+			nets = append(nets, n)
+		} else {
+			log.Printf("⚠ TRUSTED_PROXIES: noto'g'li CIDR e'tiborsiz qoldirildi: %q", part)
+		}
 	}
+	return nets
+}
+
+// remoteIP — TCP ulanishdagi haqiqiy IP (portisiz).
+func remoteIP(r *http.Request) string {
 	ip := r.RemoteAddr
 	if i := strings.LastIndex(ip, ":"); i != -1 {
 		ip = ip[:i]
 	}
+	// IPv6 [::1]:8080 ko'rinishi uchun qavslarni tozalash
+	ip = strings.Trim(ip, "[]")
 	return ip
+}
+
+func isTrustedProxy(ip string) bool {
+	if len(trustedProxyNets) == 0 {
+		return false
+	}
+	parsed := net.ParseIP(ip)
+	if parsed == nil {
+		return false
+	}
+	for _, n := range trustedProxyNets {
+		if n.Contains(parsed) {
+			return true
+		}
+	}
+	return false
+}
+
+// clientIP — mijozning haqiqiy IP manzili. X-Forwarded-For faqat so'rov
+// ishonchli proksidan kelgan bo'lsa o'qiladi (eng chapdagi, ya'ni eng dastlabki
+// mijoz); aks holda aldash oson bo'lgani uchun rad etiladi.
+func clientIP(r *http.Request) string {
+	rip := remoteIP(r)
+	if !isTrustedProxy(rip) {
+		return rip
+	}
+	xff := r.Header.Get("X-Forwarded-For")
+	if xff == "" {
+		return rip
+	}
+	// Ro'yxatning oxiri eng yaqin proksi, boshi — haqiqiy mijoz.
+	// Ishonchli proksilar ketma-ketligini orqadan oldinga o'tib, birinchi
+	// ishonchsiz (ya'ni haqiqiy mijoz) IP'ni olamiz.
+	parts := strings.Split(xff, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		cand := strings.TrimSpace(parts[i])
+		if cand == "" {
+			continue
+		}
+		if !isTrustedProxy(cand) {
+			return cand
+		}
+	}
+	return strings.TrimSpace(parts[0])
 }
 
 func getEnv(key, def string) string {
@@ -216,6 +298,8 @@ var errMessages = map[string][3]string{
 	"method_not_allowed":   {"Method not allowed", "Метод не разрешён", "Method not allowed"},
 	"forbidden":            {"Ruxsat yo'q", "Нет доступа", "Forbidden"},
 	"login_blocked":        {"Juda ko'p urinish — kutib turing", "Слишком много попыток — подождите", "Too many attempts — please wait"},
+	"ip_self_lockout":      {"Bu IP'ni o'chirsangiz, o'zingiz panelga kira olmas qolasiz", "Если удалить этот IP, вы сами не сможете войти в панель", "Removing this IP would lock you out of the panel"},
+	"password_too_short":   {"Parol kamida 8 belgidan iborat bo'lishi kerak", "Пароль должен содержать не менее 8 символов", "Password must be at least 8 characters"},
 	"rate_limited":         {"Juda ko'p yuklash — 1 soatdan keyin urinib ko'ring", "Слишком много загрузок — попробуйте через час", "Too many uploads — try again in an hour"},
 		"login_too_many":       {"Juda ko'p urinish — 5 daqiqadan keyin qayta urinib ko'ring", "Слишком много попыток — попробуйте через 5 минут", "Too many attempts — try again in 5 minutes"},
 		"too_many_requests":    {"Juda ko'p so'rov — biroz kutib turing", "Слишком много запросов — подождите немного", "Too many requests — please wait"},

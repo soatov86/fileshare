@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -133,6 +134,107 @@ func rateLimitMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// ---------- IP allowlist (admin panelga kirish) ----------
+//
+// Admin panel sozlamalaridagi IP ro'yxati avval yoziladigan va panelda
+// ko'rinadigan, lekin HECH QAYERDA tekshirilmaydigan (o'lik) funksiyа edi.
+// Endi u /admin* yo'llariga qo'llanadi. Ro'yxat bo'sh bo'lsa — cheklov yo'q
+// (paneldagi tavsif shuni va'da qiladi).
+//
+// Ro'yxat har bir admin so'rovida DB'dan o'qilmasligi uchun 30 soniyalik
+// kesh qilinadi; IP qo'shilganda/o'chirilganda darhol tozalanadi.
+var (
+	ipListMu     sync.RWMutex
+	ipListCached []string
+	ipListLoaded time.Time
+	ipListTTL    = 30 * time.Second
+)
+
+func ipAllowlist() []string {
+	ipListMu.RLock()
+	if time.Since(ipListLoaded) < ipListTTL {
+		list := ipListCached
+		ipListMu.RUnlock()
+		return list
+	}
+	ipListMu.RUnlock()
+
+	rows, err := db.conn.Query("SELECT ip FROM ip_allowlist")
+	if err != nil {
+		log.Printf("[IP] allowlist o'qib bo'lmadi: %v", err)
+		return nil
+	}
+	defer rows.Close()
+	var list []string
+	for rows.Next() {
+		var ip string
+		if rows.Scan(&ip) == nil && ip != "" {
+			list = append(list, ip)
+		}
+	}
+	ipListMu.Lock()
+	ipListCached = list
+	ipListLoaded = time.Now()
+	ipListMu.Unlock()
+	return list
+}
+
+// invalidateIPAllowlist — IP ro'yxati o'zgarganda chaqiriladi.
+func invalidateIPAllowlist() {
+	ipListMu.Lock()
+	ipListCached = nil
+	ipListLoaded = time.Time{}
+	ipListMu.Unlock()
+}
+
+// ipAllowed — berilgan IP admin panelga kira oladimi. Ro'yxat bo'sh — ha.
+// Ro'yxatda IP yoki CIDR (10.142.33.0/24) yozilgan bo'lishi mumkin.
+func ipAllowed(ip string) bool {
+	list := ipAllowlist()
+	if len(list) == 0 {
+		return true
+	}
+	parsed := net.ParseIP(ip)
+	if parsed == nil {
+		return false
+	}
+	for _, entry := range list {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		if strings.Contains(entry, "/") {
+			if _, n, err := net.ParseCIDR(entry); err == nil && n.Contains(parsed) {
+				return true
+			}
+			continue
+		}
+		if strings.TrimSpace(entry) == ip {
+			return true
+		}
+	}
+	return false
+}
+
+// adminIPMiddleware — admin panel va admin API'ni IP ro'yxati bilan cheklash.
+// Login sahifasi cheklanmaydi: oddiy foydalanuvchilar ham shu sahifadan kiradi.
+func adminIPMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if !strings.HasPrefix(p, "/admin") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		ip := clientIP(r)
+		if !ipAllowed(ip) {
+			db.AddAudit("system", "admin_ip_denied", "path="+p, ip)
+			http.Error(w, `{"error":"Bu IP admin panelga kira olmaydi"}`, http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // loginRateLimit — login uchun alohida rate limit (5 daqiqada 10 ta urinish)
 func loginRateLimit(ip string) bool {
 	return rateLimitCheck(ip+":login", 10, 5*time.Minute)
@@ -198,25 +300,45 @@ func csrfMiddleware(next http.Handler) http.Handler {
 					}
 				}
 			}
-			if origin != "" {
-				// Ruxsat etilgan hostlar: r.Host + X-Forwarded-Host + CSRF_HOSTS env
-				allowed := map[string]bool{r.Host: true}
-				if fh := r.Header.Get("X-Forwarded-Host"); fh != "" {
+			// Ruxsat etilgan hostlar: r.Host va CSRF_HOSTS env.
+			// X-Forwarded-Host faqat so'rov ishonchli proksidan kelgan bo'lsa
+			// qo'shiladi — aks holda uni soxta qilib, "ruxsat etilganlar"
+			// ro'yxatini kengaytirish mumkin edi.
+			allowed := map[string]bool{r.Host: true}
+			if isTrustedProxy(remoteIP(r)) {
+				if fh := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); fh != "" && !strings.Contains(fh, ",") {
 					allowed[fh] = true
 				}
-				if extra := getEnv("CSRF_HOSTS", ""); extra != "" {
-					for _, h := range strings.Split(extra, ",") {
-						if h = strings.TrimSpace(h); h != "" {
-							allowed[h] = true
-						}
+			}
+			if extra := getEnv("CSRF_HOSTS", ""); extra != "" {
+				for _, h := range strings.Split(extra, ",") {
+					if h = strings.TrimSpace(h); h != "" {
+						allowed[h] = true
 					}
 				}
+			}
+
+			switch {
+			case origin != "":
+				// Origin/Referer bor — u bizning host bo'lishi SHART.
 				if !allowed[origin] {
 					http.Error(w, `{"error":"CSRF tekshiruvi rad etildi"}`, http.StatusForbidden)
 					return
 				}
+			case r.Header.Get("Sec-Fetch-Site") != "":
+				// Zamonaviy brauzerlar Sec-Fetch-Site yuboradi: Origin/Referer
+				// bo'lmasa ham, xatolik (cross-site) holatini shu bildiradi.
+				// same-origin va none — ruxsat etiladi (none: manzil satridan).
+				if sfs := r.Header.Get("Sec-Fetch-Site"); sfs != "same-origin" && sfs != "none" && sfs != "same-site" {
+					http.Error(w, `{"error":"CSRF tekshiruvi rad etildi"}`, http.StatusForbidden)
+					return
+				}
+			default:
+				// Origin, Referer va Sec-Fetch-Site ham yo'q. Brauzer bunday
+				// so'rovni cookie bilan yubormaydi (Origin kamida bo'sh
+				// bo'lmagan holda keladi), demak bu — curl/mobil ilova.
+				// Cookie sessiyasi SameSite=Lax bilan himoyalangan.
 			}
-			// Origin/Referer umuman yo'q (curl, mobil ilova) — SameSite cookie himoya qiladi
 		}
 		next.ServeHTTP(w, r)
 	})

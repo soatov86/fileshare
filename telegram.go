@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -213,7 +214,37 @@ func getHost() string {
 
 // ---------- Telegram webhook handler (ixtiyoriy) ----------
 
+// webhookSecret — webhook'ni chaqira oladigan tomonni aniqlash uchun
+// maxfiy kalit. Telegram setWebhook'da "secret_token" beriladi va u
+// har bir so'rovda X-Telegram-Bot-Api-Secret-Token sarlavhasida qaytadi.
+//
+// Avval bu endpoint BUTUNLAY ochiq edi: istalgan kishi POST orqali
+// foydalanuvchi chat_id'sini bilib /status yordamida ma'lumot ola olardi.
+// Hozircha server setWebhook'ni umuman chaqirmaydi, shuning uchun kalit
+// o'rnatilmagan bo'lsa endpoint o'chirilgan hisoblanadi (404).
+func webhookSecret() string {
+	if s := db.GetSetting("tg_webhook_secret"); s != "" {
+		return s
+	}
+	return getEnv("TG_WEBHOOK_SECRET", "")
+}
+
 func handleTelegramWebhook(w http.ResponseWriter, r *http.Request) {
+	secret := webhookSecret()
+	if secret == "" {
+		// Kalit sozlanmagan — eshikni ochiq qoldirmaymiz
+		http.NotFound(w, r)
+		return
+	}
+	got := r.Header.Get("X-Telegram-Bot-Api-Secret-Token")
+	if got == "" {
+		got = r.URL.Query().Get("secret")
+	}
+	if subtle.ConstantTimeCompare([]byte(got), []byte(secret)) != 1 {
+		http.NotFound(w, r) // mavjudligini ham bilmasligi uchun 404
+		return
+	}
+
 	// Bot token tekshiruvi
 	cfg := getTGConfig()
 	if cfg.Token == "" {
@@ -301,10 +332,11 @@ func handleTelegramAdmin(w http.ResponseWriter, r *http.Request) {
 		// belgi — tanish uchun yetarli; saqlashda maydon bo'sh qolsa,
 		// eski token o'zgarmaydi (POST save `v != ""` ni tekshiradi).
 		jsonOut(w, map[string]string{
-			"token":   maskSecret(db.GetSetting("tg_token")),
-			"chat_id": db.GetSetting("tg_chat_id"),
-			"enabled": db.GetSetting("tg_enabled"),
-			"lang":    db.GetSetting("tg_lang"),
+			"token":          maskSecret(db.GetSetting("tg_token")),
+			"chat_id":        db.GetSetting("tg_chat_id"),
+			"enabled":        db.GetSetting("tg_enabled"),
+			"lang":           db.GetSetting("tg_lang"),
+			"webhook_secret": maskSecret(webhookSecret()),
 		})
 	case r.Method == "POST" && rest == "save":
 		r.ParseForm()
@@ -317,6 +349,17 @@ func handleTelegramAdmin(w http.ResponseWriter, r *http.Request) {
 		db.SetSetting("tg_enabled", r.FormValue("enabled"))
 		if v := r.FormValue("lang"); v != "" {
 			db.SetSetting("tg_lang", v)
+		}
+		// Webhook kaliti: "generate" — yangi tasodifiy kalit; bo'sh —
+		// o'zgarmaydi; boshqa matn — shu qiymat qo'yiladi.
+		switch v := r.FormValue("webhook_secret"); v {
+		case "":
+			// o'zgartirmaymiz
+		case "generate":
+			// randomToken() — crypto/rand asosidagi 32 belgili hex
+			db.SetSetting("tg_webhook_secret", randomToken()+randomToken())
+		default:
+			db.SetSetting("tg_webhook_secret", v)
 		}
 		db.AddAudit("admin", "telegram_update", fmt.Sprintf("enabled=%s", r.FormValue("enabled")), clientIP(r))
 		jsonOut(w, map[string]bool{"ok": true})

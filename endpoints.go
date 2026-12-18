@@ -72,7 +72,10 @@ func registerRoutes(mux *http.ServeMux) {
 
 // startServers HTTP va HTTPS serverlarini ishga tushiradi
 func startServers(cfg *Config, mux *http.ServeMux) {
-	handler := rateLimitMiddleware(csrfMiddleware(securityMiddleware(logMiddleware(mux))))
+	// adminIPMiddleware — IP allowlist (admin panelga kirish cheklovi).
+	// rateLimit'dan keyin: avval tezlik chegarasi, so'ng IP tekshiruvi,
+	// chunki IP ro'yxatiga kirishdan oldin ham xato urinishlar sonalanadi.
+	handler := rateLimitMiddleware(adminIPMiddleware(csrfMiddleware(securityMiddleware(logMiddleware(mux)))))
 
 	tlsPort := getEnv("TLS_PORT", "")
 	tlsCert := getEnv("TLS_CERT", "server.crt")

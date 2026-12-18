@@ -39,6 +39,15 @@ var (
 // ---------- Main ----------
 
 func main() {
+	// Xizmatni ishga tushirmasdan bajariladigan amallar (IT xodimi uchun).
+	// Parol argumentda BERILMAYDI — "ps" va bash tarixida ko'rinib qolmasligi
+	// uchun stdin'dan o'qiladi:
+	//   printf '%s' 'YangiParol' | ./fileshare -set-password admin
+	if len(os.Args) > 1 && os.Args[1] == "-set-password" {
+		setPasswordCLI()
+		return
+	}
+
 	cfg = Config{
 		Port:         getEnv("PORT", "8080"),
 		DataDir:      getEnv("DATA_DIR", "./data"),
@@ -119,7 +128,61 @@ func main() {
 	startServers(&cfg, mux)
 }
 
+// setPasswordCLI — foydalanuvchi parolini oflayn rejimda o'rnatish.
+// Parol stdin'dan o'qiladi (argument emas), shuning uchun u process ro'yxatida
+// va bash tarixida ko'rinmaydi. Muvaffaqiyatli bo'lsa foydalanuvchining
+// barcha sessiyalari bekor qilinadi (paneldagi almashtirish bilan bir xil).
+func setPasswordCLI() {
+	if len(os.Args) < 3 || strings.TrimSpace(os.Args[2]) == "" {
+		fmt.Fprintln(os.Stderr, "ishlatish: printf 'PAROL' | fileshare -set-password <login>")
+		os.Exit(2)
+	}
+	username := strings.TrimSpace(os.Args[2])
+
+	raw, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "parolni stdin'dan o'qib bo'lmadi:", err)
+		os.Exit(1)
+	}
+	pw := strings.TrimRight(string(raw), "\r\n")
+	if len(pw) < 8 {
+		fmt.Fprintln(os.Stderr, "parol kamida 8 belgidan iborat bo'lishi kerak")
+		os.Exit(2)
+	}
+
+	dbPath := getEnv("DB_PATH", "./fileshare.db")
+	d, err := NewDB(dbPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "DB xato:", err)
+		os.Exit(1)
+	}
+	defer d.Close()
+
+	u, err := d.GetUserByUsername(username)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "foydalanuvchi topilmadi: %s\n", username)
+		os.Exit(1)
+	}
+	if err := d.SetPassword(u.ID, pw); err != nil {
+		fmt.Fprintln(os.Stderr, "parolni o'rnatib bo'lmadi:", err)
+		os.Exit(1)
+	}
+	n := d.RevokeAllSessions(username)
+	if u.TotpEnabled {
+		d.conn.Exec("UPDATE users SET totp_enabled = 0, totp_secret = '' WHERE id = ?", u.ID)
+		fmt.Println("2FA o'chirildi")
+	}
+	d.AddAudit("system", "cli_password_reset", fmt.Sprintf("target=%s id=%d sessions_revoked=%d", username, u.ID, n), "cli")
+	fmt.Printf("OK: %s paroli o'rnatildi, %d ta sessiya bekor qilindi\n", username, n)
+}
+
 func seedAdmin() {
+	// ADMIN_PASSWORD faqat BIRINCHI ishga tushishda (akkauntlar bo'sh)
+	// ishlatiladi. Akkaunt yaratilgandan keyin u o'zgarishsiz qoladi va
+	// unit faylda ochiq turishi xavf tug'diradi — shuning uchun ogohlantiramiz.
+	if pw := getEnv("ADMIN_PASSWORD", ""); pw != "" && len(pw) < 12 {
+		log.Printf("⚠ ADMIN_PASSWORD zaif (%d belgi) — uni systemd unit'dan olib tashlang va \"fileshare -set-password admin\" bilan almashtiring", len(pw))
+	}
 	users, _ := db.GetAllUsers()
 	if len(users) == 0 {
 		adminPW := getEnv("ADMIN_PASSWORD", "")

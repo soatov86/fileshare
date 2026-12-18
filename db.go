@@ -239,6 +239,27 @@ func NewDB(path string) (*DB, error) {
 		conn.Exec("ALTER TABLE users ADD COLUMN totp_enabled INTEGER DEFAULT 0")
 	}
 
+	// Migratsiya: parol manbai va holati. Admin panelda "parolni almashtirish"
+	// funksiyasi uchun kerak:
+	//   auth_source  — foydalanuvchi oxirgi marta qayerdan kirgan (local|ldap);
+	//                  LDAP foydalanuvchisi uchun bu yerdagi parol faqat AD
+	//                  javob bermaganda ishlatiladigan ZAXIRA hisoblanadi,
+	//                  shuning uchun panelda ogohlantirish ko'rsatiladi.
+	//   password_set — parol amalda o'rnatilganmi. LDAP orqali birinchi
+	//                  kirishda akkaunt tasodifiy parol bilan yaratiladi, ya'ni
+	//                  lokal parol yo'q — 0 holatida "Parol o'rnatilmagan".
+	// Mavjud yozuvlar: LDAP atributlari (full_name) to'ldirilgan foydalanuvchi
+	// LDAP orqali kirgan deb hisoblanadi.
+	conn.QueryRow("SELECT COUNT(*) FROM pragma_table_info('users') WHERE name='auth_source'").Scan(&colCount)
+	if colCount == 0 {
+		conn.Exec("ALTER TABLE users ADD COLUMN auth_source TEXT DEFAULT 'local'")
+		conn.Exec("ALTER TABLE users ADD COLUMN password_set INTEGER DEFAULT 1")
+		conn.Exec(`UPDATE users SET auth_source = 'ldap'
+		           WHERE COALESCE(full_name,'') <> '' OR COALESCE(department,'') <> ''`)
+		// LDAP orqali yaratilgan, paroli o'rnatilmagan akkauntlar
+		conn.Exec(`UPDATE users SET password_set = 0 WHERE auth_source = 'ldap'`)
+	}
+
 	// Migratsiya: files jadvaliga versiya/papka ustunlari.
 	// Bu ustunlar kodda ishlatiladi (InsertFile, GetFile, GetFolderFiles),
 	// lekin ular CREATE TABLE'ga keyin qo'shilgan — eski va "yangi" bazalarda
@@ -332,6 +353,68 @@ func (db *DB) CreateUser(username, password string, isAdmin bool) (int64, error)
 		return 0, err
 	}
 	return res.LastInsertId()
+}
+
+// CreateLDAPUser — LDAP (AD) orqali birinchi marta kirgan foydalanuvchi uchun
+// lokal yozuv. Parol tasodifiy, ya'ni amaliyotda lokal parol bilan kirib
+// bo'lmaydi: password_set = 0. auth_source = 'ldap'.
+func (db *DB) CreateLDAPUser(username string) (int64, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(randomToken()+randomToken()), bcrypt.DefaultCost)
+	if err != nil {
+		return 0, err
+	}
+	res, err := db.conn.Exec(`INSERT INTO users (username, password_hash, is_admin, auth_source, password_set)
+		VALUES (?, ?, 0, 'ldap', 0)`, username, string(hash))
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// GetUserByID — ID bo'yicha foydalanuvchi (TOTP secret o'qilmaydi, xavfsizlik
+// uchun; parol almashtirishda faqat username/rol kerak).
+func (db *DB) GetUserByID(id int64) (*UserRecord, error) {
+	u := &UserRecord{}
+	var hash string
+	var isAdmin, totpEnabled, passwordSet int
+	err := db.conn.QueryRow(`SELECT id, username, password_hash, is_admin,
+		COALESCE(full_name,''), COALESCE(phone,''), COALESCE(department,''), COALESCE(position,''),
+		'', COALESCE(totp_enabled,0), created_at, COALESCE(auth_source,'local'), COALESCE(password_set,1)
+		FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Username, &hash, &isAdmin, &u.FullName, &u.Phone, &u.Department, &u.Position,
+			&u.TotpSecret, &totpEnabled, &u.CreatedAt, &u.AuthSource, &passwordSet)
+	if err != nil {
+		return nil, err
+	}
+	u.IsAdmin = isAdmin == 1
+	u.TotpEnabled = totpEnabled == 1
+	u.HasLocalPassword = passwordSet == 1
+	u.PasswordHash = hash
+	return u, nil
+}
+
+// SetPassword — foydalanuvchi parolini yangilaydi va password_set=1 qo'yadi.
+// Parol bcrypt bilan hashlanadi (CreateUser bilan bir xil).
+func (db *DB) SetPassword(userID int64, newPassword string) error {
+	hash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	_, err = db.conn.Exec("UPDATE users SET password_hash = ?, password_set = 1 WHERE id = ?", string(hash), userID)
+	return err
+}
+
+// MarkAuthSource — oxirgi kirish manbasini yozib borish (local|ldap).
+// Bu ma'lumot admin panelda "bu foydalanuvchi AD orqali kiradi, bu yerdagi
+// parol faqat zaxira" degan ogohlantirish uchun ishlatiladi.
+func (db *DB) MarkAuthSource(username, source string) {
+	db.conn.Exec("UPDATE users SET auth_source = ? WHERE username = ?", source, username)
+}
+
+// MarkPasswordSet — parol amalda o'rnatilganligini belgilash (ro'yxatdan
+// o'tish va parol almashtirishda chaqiriladi).
+func (db *DB) MarkPasswordSet(username string) {
+	db.conn.Exec("UPDATE users SET password_set = 1 WHERE username = ?", username)
 }
 
 func (db *DB) GetUser(username string) (*UserRecord, error) {
@@ -508,7 +591,11 @@ func (db *DB) CleanupOldSessions() {
 func (db *DB) GetAllUsers() ([]UserRecord, error) {
 	// Ro'yxat uchida TOTP secret kerak emas — umuman o'qilmaydi
 	// ('' afzallik tanlanadi, Scan tartibi saqlanadi)
-	rows, err := db.conn.Query("SELECT id, username, password_hash, is_admin, COALESCE(full_name,''), COALESCE(phone,''), COALESCE(department,''), COALESCE(position,''), '', COALESCE(totp_enabled,0), created_at FROM users ORDER BY created_at DESC")
+	rows, err := db.conn.Query(`SELECT id, username, password_hash, is_admin,
+		COALESCE(full_name,''), COALESCE(phone,''), COALESCE(department,''), COALESCE(position,''),
+		'', COALESCE(totp_enabled,0), created_at,
+		COALESCE(auth_source,'local'), COALESCE(password_set,1)
+		FROM users ORDER BY created_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -519,13 +606,16 @@ func (db *DB) GetAllUsers() ([]UserRecord, error) {
 		var hash string
 		var isAdmin int
 		var totpEnabled int
-		err := rows.Scan(&u.ID, &u.Username, &hash, &isAdmin, &u.FullName, &u.Phone, &u.Department, &u.Position, &u.TotpSecret, &totpEnabled, &u.CreatedAt)
+		var passwordSet int
+		err := rows.Scan(&u.ID, &u.Username, &hash, &isAdmin, &u.FullName, &u.Phone, &u.Department, &u.Position, &u.TotpSecret, &totpEnabled, &u.CreatedAt,
+			&u.AuthSource, &passwordSet)
 		if err != nil {
 			continue
 		}
 		u.IsAdmin = isAdmin == 1
 		u.TotpEnabled = totpEnabled == 1
 		u.PasswordHash = hash
+		u.HasLocalPassword = passwordSet == 1
 		users = append(users, u)
 	}
 	return users, nil

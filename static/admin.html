@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin panel — FileShare</title>
-    <link rel="stylesheet" href="/static/style.css?v=46">
+    <link rel="stylesheet" href="/static/style.css?v=47">
     <link rel="stylesheet" href="/static/light.css?v=7">
     <link rel="stylesheet" href="/static/designs.css?v=7">
     <script src="/static/theme.js?v=3"></script>
     <script src="/static/design.js?v=5"></script>
-    <script src="/static/i18n.js?v=37"></script>
+    <script src="/static/i18n.js?v=38"></script>
 </head>
 <body>
     <div class="admin-layout">
@@ -188,9 +188,9 @@
                 <div class="table-wrapper">
                     <table>
                         <thead>
-                            <tr><th data-i18n="admin.users.th.login">Login</th><th data-i18n="admin.users.th.fullName">Ism familiya</th><th data-i18n="admin.users.th.phone">Telefon</th><th data-i18n="admin.users.th.department">Bo'lim</th><th data-i18n="admin.users.th.position">Lavozim</th><th data-i18n="admin.users.th.role">Rol</th><th data-i18n="admin.users.th.created">Yaratilgan</th><th data-i18n="admin.shares.th.actions">Amallar</th></tr>
+                            <tr><th data-i18n="admin.users.th.login">Login</th><th data-i18n="admin.users.th.fullName">Ism familiya</th><th data-i18n="admin.users.th.phone">Telefon</th><th data-i18n="admin.users.th.department">Bo'lim</th><th data-i18n="admin.users.th.position">Lavozim</th><th data-i18n="admin.users.th.role">Rol</th><th data-i18n="admin.users.th.source">Manba</th><th data-i18n="admin.users.th.created">Yaratilgan</th><th data-i18n="admin.shares.th.actions">Amallar</th></tr>
                         </thead>
-                        <tbody id="usersBody"><tr><td colspan="8" data-i18n="dash.loading">Yuklanmoqda...</td></tr></tbody>
+                        <tbody id="usersBody"><tr><td colspan="9" data-i18n="dash.loading">Yuklanmoqda...</td></tr></tbody>
                     </table>
                 </div>
                 <div class="pagination" id="usersPagination"></div>
@@ -1023,8 +1023,10 @@
                         <td>${escapeHtml(u.department) || '—'}</td>
                         <td>${escapeHtml(u.position) || '—'}</td>
                         <td>${u.is_admin ? '<span class="role-badge role-admin"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M3 20h18"/></svg> ' + t('admin.users.admin') + '</span>' : '<span class="role-badge role-user"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ' + t('admin.users.user') + '</span>'}</td>
+                        <td>${sourceBadge(u)}</td>
                         <td>${fmtDate(u.created_at)}</td>
                         <td>
+                            <button class="btn btn-small btn-secondary" data-uid="${Number(u.id) || 0}" data-uname="${escapeHtml(u.username)}" data-admin="${u.is_admin ? 1 : 0}" data-source="${escapeHtml(u.auth_source || 'local')}" data-haspw="${u.has_local_password ? 1 : 0}" onclick="openPasswordModal(this)" title="${t('admin.users.setPassword')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button>
                             <button class="btn btn-small btn-secondary" data-uid="${Number(u.id) || 0}" data-uname="${escapeHtml(u.username)}" onclick="revokeSessions(this.dataset.uid, this.dataset.uname)" title="${t('admin.common.logoutAll')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
                             ${u.is_admin ? '' : `<button class="btn btn-small btn-danger" onclick="deleteUser(${u.id})" title="${t('admin.common.deleteShort')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>`}
                         </td>
@@ -1705,6 +1707,106 @@
                 if (w > 0 && w !== lastW) { lastW = w; drawDailyChart(); }
             }).observe(canvas.parentElement || canvas);
         })();
+        </script>
+
+    <!-- Parolni almashtirish modali (local foydalanuvchilar uchun) -->
+    <div class="modal-overlay" id="pwModal" onclick="if(event.target===this)closePasswordModal()">
+        <div class="modal-content" style="max-width:440px;">
+            <div class="modal-header">
+                <h3 data-i18n="admin.pw.title">Parolni almashtirish</h3>
+                <button class="btn btn-small btn-secondary" onclick="closePasswordModal()" aria-label="Close">✕</button>
+            </div>
+            <p class="section-desc" id="pwTarget" style="margin:0 0 12px;"></p>
+            <div class="pw-alert pw-alert-warn" id="pwLdapWarn" style="display:none;" data-i18n="admin.pw.ldapWarn"></div>
+            <div class="pw-alert pw-alert-info" id="pwNoPwInfo" style="display:none;" data-i18n="admin.pw.noPwInfo"></div>
+            <div class="pw-alert pw-alert-warn" data-i18n="admin.pw.warn"></div>
+            <label class="pw-label" for="pwInput" data-i18n="admin.pw.new">Yangi parol</label>
+            <input type="password" id="pwInput" class="pw-input" autocomplete="new-password" minlength="8">
+            <div class="section-desc" id="pwStrength" data-i18n="admin.pw.hint"></div>
+            <label class="pw-label" for="pwRepeat" data-i18n="admin.pw.repeat">Parolni takrorlang</label>
+            <input type="password" id="pwRepeat" class="pw-input" autocomplete="new-password" minlength="8">
+            <div id="pwMsg" style="min-height:20px;font-size:0.82rem;margin-bottom:10px;"></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <button class="btn btn-secondary" onclick="closePasswordModal()" data-i18n="admin.common.cancel">Bekor qilish</button>
+                <button class="btn btn-primary" id="pwSaveBtn" onclick="savePassword()" data-i18n="admin.common.save">Saqlash</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== Parolni almashtirish (local userlar) =====
+        let pwTargetUser = null;
+
+        function sourceBadge(u) {
+            // Manba — panelda parol almashtirish xatti-harakatini tushuntiradi
+            const src = u.auth_source === 'ldap' ? 'AD' : 'LOCAL';
+            const cls = u.auth_source === 'ldap' ? 'role-user' : 'role-admin';
+            const pwState = u.has_local_password ? '' : (u.auth_source === 'ldap' ? ' · ' + t('admin.pw.none') : '');
+            return '<span class="role-badge ' + cls + '">' + escapeHtml(src) + escapeHtml(pwState) + '</span>';
+        }
+
+        function openPasswordModal(btn) {
+            const d = btn.dataset;
+            pwTargetUser = { id: d.uid, name: d.uname, isAdmin: d.admin === '1', source: d.source || 'local', hasPw: d.haspw === '1' };
+            document.getElementById('pwTarget').textContent = (pwTargetUser.isAdmin ? t('admin.pw.targetAdmin') : t('admin.pw.targetUser')) + ': ' + pwTargetUser.name;
+            document.getElementById('pwLdapWarn').style.display = pwTargetUser.source === 'ldap' ? '' : 'none';
+            document.getElementById('pwNoPwInfo').style.display = (!pwTargetUser.hasPw && pwTargetUser.source === 'ldap') ? '' : 'none';
+            document.getElementById('pwInput').value = '';
+            document.getElementById('pwRepeat').value = '';
+            document.getElementById('pwMsg').innerHTML = '';
+            document.getElementById('pwModal').style.display = 'flex';
+            setTimeout(() => document.getElementById('pwInput').focus(), 50);
+        }
+
+        function closePasswordModal() {
+            document.getElementById('pwModal').style.display = 'none';
+            pwTargetUser = null;
+        }
+
+        async function savePassword() {
+            if (!pwTargetUser) return;
+            const p1 = document.getElementById('pwInput').value;
+            const p2 = document.getElementById('pwRepeat').value;
+            const msg = document.getElementById('pwMsg');
+            const fail = (txt) => { msg.innerHTML = '<span style="color:var(--danger)">' + escapeHtml(txt) + '</span>'; };
+            if (p1.length < 8) return fail(t('admin.pw.tooShort'));
+            if (p1 !== p2) return fail(t('admin.pw.mismatch'));
+            const btn = document.getElementById('pwSaveBtn');
+            btn.disabled = true;
+            try {
+                const body = new URLSearchParams();
+                body.set('password', p1);
+                const r = await fetch('/admin/api/user/' + encodeURIComponent(pwTargetUser.id) + '/password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body.toString()
+                });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok || !d.ok) {
+                    fail(d.error || t('admin.common.error'));
+                    return;
+                }
+                let note = t('admin.pw.done');
+                if (d.revoked) note += ' · ' + t('admin.pw.revoked').replace('{n}', d.revoked);
+                if (d.totp_reset) note += ' · ' + t('admin.pw.totpReset');
+                const self = !!d.self;
+                closePasswordModal();
+                showToast(note, 'success');
+                // O'z parolini almashtirgan adminning sessiyasi ham bekor
+                // qilindi — panelni qayta urish xato beradi, shuning uchun
+                // login sahifasiga o'tkazamiz
+                if (self) setTimeout(() => { window.location.href = '/login'; }, 1200);
+            } catch (e) {
+                fail(t('admin.common.error'));
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Escape bilan yopish (panel yopish logikasiga tegmaslik uchun faqat modali ochiq bo'lsa)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && pwTargetUser) closePasswordModal();
+        });
     </script>
 </body>
 </html>

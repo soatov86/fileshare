@@ -14,6 +14,14 @@ type UserRecord struct {
 	TotpSecret   string    `json:"-"`
 	TotpEnabled  bool      `json:"totp_enabled"`
 	CreatedAt    time.Time `json:"created_at"`
+	// AuthSource — foydalanuvchi qayerdan kirishi: "local" (shu tizimdagi
+	// parol) yoki "ldap" (AD). Panelda parolni almashtirishda ogohlantirish
+	// uchun kerak: LDAP foydalanuvchisi uchun bu parol faqat AD javob
+	// bermaganda ishlatiladigan zaxira hisoblanadi.
+	AuthSource string `json:"auth_source"`
+	// HasLocalPassword — parol o'rnatilganmi (LDAP orqali yaratilgan
+	// akkauntlarda tasodifiy qiymat, ya'ni amaliyotda kirib bo'lmaydi).
+	HasLocalPassword bool `json:"has_local_password"`
 }
 
 type ShareRecord struct {
