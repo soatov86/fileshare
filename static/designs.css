@@ -688,8 +688,16 @@ select:focus-visible {
     background: var(--surface-solid);
 }
 
-[data-design="glass"] .lang-btn {
+/* Faol til tugmasi shaffof bo'lmasligi kerak: `.lang-btn.active` oq matn
+   ishlatadi — fon transparent bo'lsa, ochiq dizaynda oq ustida oq qoladi */
+[data-design="glass"] .lang-btn:not(.active) {
     background: transparent;
+}
+
+[data-design="glass"] .lang-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
 }
 
 [data-design="glass"] .design-menu {
