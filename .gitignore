@@ -16,6 +16,7 @@ __pycache__/
 
 # Server tekshiruv/probe skriptlari (vaqtinchalik, loyihaga kirmaydi)
 _*.sh
+_*.tar.gz
 static/_*
 
 # Git zaxira bundle'lari
