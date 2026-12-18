@@ -370,6 +370,9 @@ func seedAdmin() {
 func cleanupExpired() {
 	for {
 		time.Sleep(1 * time.Hour)
+		// Xabar AVVAL: DeleteExpired fayllarni DB'dan o'chiradi, keyin nom
+		// aniqlanmaydi
+		notifyExpiredShares()
 		if n := db.DeleteExpired(); n > 0 {
 			log.Printf("🧹 %d ta muddati tugagan share o'chirildi", n)
 		}
@@ -568,6 +571,24 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	db.AddAudit(usernameOrAnon(r), "upload", fmt.Sprintf("files=%d size=%d", len(savedFiles), totalSize), clientIP(r))
+
+	// Telegram bildirishnomasi.
+	//
+	// Bu chaqiruv avval UMUMAN YO'Q edi: notifyUpload funksiyasi yozilgan,
+	// lekin hech qayerdan chaqirilmagan — shuning uchun test xabari kelardi
+	// (u boshqa yo'l bilan), yangi fayl haqida esa hech narsa kelmasdi.
+	//
+	// Goroutine'da: Telegram 12 soniyagacha kutishi mumkin — uni foydalanuvchi
+	// javobiga bog'lamaymiz.
+	{
+		names := make([]string, 0, len(savedFiles))
+		for _, f := range savedFiles {
+			names = append(names, f.OriginalName)
+		}
+		uploader := usernameOrAnon(r)
+		shareURL := baseURL + "/s/" + share.Token
+		go notifyUploadMulti(uploader, names, shareURL, expiresAt)
+	}
 
 	jsonOut(w, map[string]interface{}{
 		"token":      share.Token,

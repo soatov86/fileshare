@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -801,6 +802,9 @@ func (db *DB) DeleteShare(id int64) error {
 	if _, err := db.conn.Exec("DELETE FROM shares WHERE id = ?", id); err != nil {
 		return err
 	}
+	// Telegram xabar kalitlari ham o'chiriladi — aks holda settings jadvali
+	// har o'chirilgan share hisobiga o'sib borardi
+	db.ClearShareNotifyFlags(id)
 
 	for _, sn := range storageNames {
 		if err := os.Remove(cfg.DataDir + "/" + sn); err != nil && !os.IsNotExist(err) {
@@ -1142,20 +1146,82 @@ func (db *DB) SetSetting(key, value string) {
 
 // ---------- Cleanup ----------
 
+// ExpiredShareInfo — muddati tugagan share haqida qisqacha ma'lumot.
+// DeleteExpired chaqiruvidan OLDIN olinadi: o'chirilgach fayl nomini
+// aniqlab bo'lmaydi, Telegram xabari esa nomni talab qiladi.
+type ExpiredShareInfo struct {
+	ID    int64
+	Token string
+	Files []string
+}
+
+func (db *DB) GetExpiredShares(limit int) []ExpiredShareInfo {
+	if limit <= 0 {
+		limit = 20
+	}
+	rows, err := db.conn.Query(`SELECT id, token FROM shares
+		WHERE expires_at IS NOT NULL AND expires_at < datetime('now')
+		ORDER BY expires_at LIMIT ?`, limit)
+	if err != nil {
+		return nil
+	}
+
+	// DIQQAT: fayllarni rows YOPILGACH o'qiymiz. Avval bu yerda
+	// GetFilesByShare chaqirilardi — ochiq rows ustida ikkinchi so'rov
+	// connection pool'da bloklanib, xato qaytardi va xabarda fayl nomi
+	// bo'sh chiqardi (test topdi).
+	var out []ExpiredShareInfo
+	for rows.Next() {
+		var s ExpiredShareInfo
+		if rows.Scan(&s.ID, &s.Token) != nil {
+			continue
+		}
+		out = append(out, s)
+	}
+	rows.Close()
+
+	for i := range out {
+		if fr, err := db.GetFilesByShare(out[i].ID); err == nil {
+			for _, f := range fr {
+				out[i].Files = append(out[i].Files, f.OriginalName)
+			}
+		}
+	}
+	return out
+}
+
 func (db *DB) DeleteExpired() int {
 	rows, err := db.conn.Query("SELECT id FROM shares WHERE expires_at IS NOT NULL AND expires_at < datetime('now')")
 	if err != nil {
 		return 0
 	}
-	defer rows.Close()
-	count := 0
+	// Avval ID'larni yig'ib olamiz: DeleteShare ichida ham so'rov/DELETE
+	// bajariladi, ochiq rows ustida esa bu nozik (GetExpiredShares'da shu
+	// naqsh fayllarni o'qib bo'lmasligiga olib keldi — test topdi).
+	ids := make([]int64, 0, 8)
 	for rows.Next() {
 		var id int64
-		rows.Scan(&id)
-		db.DeleteShare(id)
-		count++
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+
+	count := 0
+	for _, id := range ids {
+		if db.DeleteShare(id) == nil {
+			count++
+		}
 	}
 	return count
+}
+
+// ClearShareNotifyFlags — share o'chirilgach Telegram xabar kalitlarini
+// ham o'chiradi. Aks holda settings jadvali o'chirilgan sharelar hisobiga
+// cheksiz o'sib borardi.
+func (db *DB) ClearShareNotifyFlags(shareID int64) {
+	db.conn.Exec(`DELETE FROM settings WHERE key IN ('tg_notified_' || ?, 'tg_expired_notified_' || ?)`,
+		strconv.FormatInt(shareID, 10), strconv.FormatInt(shareID, 10))
 }
 
 // ---------- Backup ----------

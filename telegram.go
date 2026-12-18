@@ -125,21 +125,56 @@ func tgLang() string {
 	return l
 }
 
+// tgEscape — Telegram parse_mode=HTML uchun matnni himoyalaydi.
+//
+// Bu muhim: fayl nomi va login foydalanuvchi nazorati ostida. "hisobot<b>.pdf"
+// yoki "a > b.xlsx" kabi nom xabar formatini buzadi, "<script>" kabi nom esa
+// HTML injeksiyasiga yo'l qo'yadi (Telegram matnni teg sifatida o'qiydi).
+func tgEscape(s string) string {
+	s = strings.ReplaceAll(s, "&", "&amp;")
+	s = strings.ReplaceAll(s, "<", "&lt;")
+	s = strings.ReplaceAll(s, ">", "&gt;")
+	return s
+}
+
+// tgFileLabel — bir yoki bir nechta fayl nomi uchun ixchama yozuv
+func tgFileLabel(names []string) string {
+	switch len(names) {
+	case 0:
+		return ""
+	case 1:
+		return tgEscape(names[0])
+	default:
+		return fmt.Sprintf("%s (+%d)", tgEscape(names[0]), len(names)-1)
+	}
+}
+
 func notifyUpload(username, fileName, shareURL string, expiresAt *time.Time) {
+	notifyUploadMulti(username, []string{fileName}, shareURL, expiresAt)
+}
+
+// notifyUploadMulti — bir share'ga bir nechta fayl yuklanganda bitta xabar
+// (eski xatti-harakat: har faylga alohida xabar — spam bo'lardi)
+func notifyUploadMulti(username string, fileNames []string, shareURL string, expiresAt *time.Time) {
+	// MAXFIYLIK: username fayl nomi foydalanuvchi nazoratida — escape shart
+	user := tgEscape(username)
+	files := tgFileLabel(fileNames)
+	link := tgEscape(shareURL)
+
 	var msg string
 	switch tgLang() {
 	case "ru":
-		msg = fmt.Sprintf("📁 <b>Загружен новый файл</b>\n\n👤 Кто: %s\n📄 Файл: %s\n🔗 Ссылка: %s", username, fileName, shareURL)
+		msg = fmt.Sprintf("📁 <b>Загружен новый файл</b>\n\n👤 Кто: %s\n📄 Файл: %s\n🔗 Ссылка: %s", user, files, link)
 		if expiresAt != nil {
 			msg += fmt.Sprintf("\n⏰ Срок: %s", expiresAt.Format("2006-01-02 15:04"))
 		}
 	case "en":
-		msg = fmt.Sprintf("📁 <b>New file uploaded</b>\n\n👤 Who: %s\n📄 File: %s\n🔗 Link: %s", username, fileName, shareURL)
+		msg = fmt.Sprintf("📁 <b>New file uploaded</b>\n\n👤 Who: %s\n📄 File: %s\n🔗 Link: %s", user, files, link)
 		if expiresAt != nil {
 			msg += fmt.Sprintf("\n⏰ Expiry: %s", expiresAt.Format("2006-01-02 15:04"))
 		}
 	default:
-		msg = fmt.Sprintf("📁 <b>Yangi fayl yuklandi</b>\n\n👤 Kim: %s\n📄 Fayl: %s\n🔗 Havola: %s", username, fileName, shareURL)
+		msg = fmt.Sprintf("📁 <b>Yangi fayl yuklandi</b>\n\n👤 Kim: %s\n📄 Fayl: %s\n🔗 Havola: %s", user, files, link)
 		if expiresAt != nil {
 			msg += fmt.Sprintf("\n⏰ Muddat: %s", expiresAt.Format("2006-01-02 15:04"))
 		}
@@ -150,14 +185,15 @@ func notifyUpload(username, fileName, shareURL string, expiresAt *time.Time) {
 }
 
 func notifyExpiring(token, fileName, shareURL string, hoursLeft int) {
+	f, link := tgEscape(fileName), tgEscape(shareURL)
 	var msg string
 	switch tgLang() {
 	case "ru":
-		msg = fmt.Sprintf("⚠️ <b>Срок ссылки скоро истечёт!</b>\n\n📄 Файл: %s\n⏰ Осталось: %d ч.\n🔗 %s", fileName, hoursLeft, shareURL)
+		msg = fmt.Sprintf("⚠️ <b>Срок ссылки скоро истечёт!</b>\n\n📄 Файл: %s\n⏰ Осталось: %d ч.\n🔗 %s", f, hoursLeft, link)
 	case "en":
-		msg = fmt.Sprintf("⚠️ <b>Link expiry approaching!</b>\n\n📄 File: %s\n⏰ Remaining: %d h\n🔗 %s", fileName, hoursLeft, shareURL)
+		msg = fmt.Sprintf("⚠️ <b>Link expiry approaching!</b>\n\n📄 File: %s\n⏰ Remaining: %d h\n🔗 %s", f, hoursLeft, link)
 	default:
-		msg = fmt.Sprintf("⚠️ <b>Havola muddati yaqinlashmoqda!</b>\n\n📄 Fayl: %s\n⏰ Qoldi: %d soat\n🔗 %s", fileName, hoursLeft, shareURL)
+		msg = fmt.Sprintf("⚠️ <b>Havola muddati yaqinlashmoqda!</b>\n\n📄 Fayl: %s\n⏰ Qoldi: %d soat\n🔗 %s", f, hoursLeft, link)
 	}
 	if err := sendTelegram(msg); err != nil {
 		log.Printf("TG xato (expiring): %v", err)
@@ -165,14 +201,15 @@ func notifyExpiring(token, fileName, shareURL string, hoursLeft int) {
 }
 
 func notifyExpired(token, fileName string) {
+	f := tgEscape(fileName)
 	var msg string
 	switch tgLang() {
 	case "ru":
-		msg = fmt.Sprintf("🚫 <b>Срок ссылки истёк</b>\n\n📄 Файл: %s\n🔗 /s/%s", fileName, token)
+		msg = fmt.Sprintf("🚫 <b>Срок ссылки истёк</b>\n\n📄 Файл: %s\n🔗 /s/%s", f, tgEscape(token))
 	case "en":
-		msg = fmt.Sprintf("🚫 <b>Link expired</b>\n\n📄 File: %s\n🔗 /s/%s", fileName, token)
+		msg = fmt.Sprintf("🚫 <b>Link expired</b>\n\n📄 File: %s\n🔗 /s/%s", f, tgEscape(token))
 	default:
-		msg = fmt.Sprintf("🚫 <b>Havola muddati tugadi</b>\n\n📄 Fayl: %s\n🔗 /s/%s", fileName, token)
+		msg = fmt.Sprintf("🚫 <b>Havola muddati tugadi</b>\n\n📄 Fayl: %s\n🔗 /s/%s", f, tgEscape(token))
 	}
 	if err := sendTelegram(msg); err != nil {
 		log.Printf("TG xato (expired): %v", err)
@@ -193,6 +230,33 @@ func notifyTest() error {
 }
 
 // ---------- Cron: muddatni tekshirish ----------
+
+// notifyExpiredShares — muddati tugagan sharelarni O'CHIRISHDAN OLDIN
+// xabar qiladi. DeleteExpired chaqiruvida fayllar DB'dan ketadi va nomni
+// keyin aniqlab bo'lmaydi — shuning uchun avval o'qiladi.
+//
+// Bu funksiya avval UMUMAN CHAQIRILMASDI: notifyExpired ta'riflangan, lekin
+// bog'lanmagan edi ("o'lik kod").
+func notifyExpiredShares() {
+	cfg := getTGConfig()
+	if !cfg.Enabled || cfg.Token == "" || cfg.ChatID == "" {
+		return
+	}
+	// Bir share uchun bitta xabar. Aks holda o'chirish amalga oshmay qolgan
+	// share soatiga bir marta qayta-qayta xabar qilardi.
+	for _, s := range db.GetExpiredShares(20) {
+		key := fmt.Sprintf("tg_expired_notified_%d", s.ID)
+		if db.GetSetting(key) != "" {
+			continue
+		}
+		name := tgFileLabel(s.Files)
+		if name == "" {
+			name = "—"
+		}
+		notifyExpired(s.Token, name)
+		db.SetSetting(key, "1")
+	}
+}
 
 func startExpiryChecker() {
 	for {

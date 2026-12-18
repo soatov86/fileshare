@@ -1362,12 +1362,15 @@
                 // ko'rsatadi; yangi token kiritilmasa — eski token o'zgarmaydi.
                 const tk = document.getElementById('tgToken');
                 const masked = d.token || '';
+                tgSavedToken = masked;
                 tk.value = '';
                 tk.placeholder = masked ? masked + ' — ' + t('admin.tg.tokenSaved') : '123456:ABC-DEF...';
                 document.getElementById('tgChatID').value = d.chat_id || '';
                 document.getElementById('tgEnabled').checked = d.enabled === '1';
                 document.getElementById('tgLang').value = d.lang || 'uz';
-                // Holat — mask qiymati bilan (faqat "bor/yo'q" uchun yetarli)
+                // Holat — mask qiymati bilan (faqat "bor/yo'q" uchun yetarli).
+                // syncSettingsUI() pastda updateTgStatus() ni parametrersiz
+                // qayta chaqiradi — tgSavedToken tufayli endi to'g'ri qoladi.
                 updateTgStatus(masked, d.chat_id, d.enabled === '1');
                 syncSettingsUI();
             }).catch(() => {});
@@ -1375,6 +1378,12 @@
 
         // Holat indikatori: token + chat ID + yoqilgan = faol
         // Parametrsiz chaqirilsa — joriy maydonlardan oladi (til almashganda shunday chaqiriladi)
+        // Saqlangan token belgisi (serverdan ••••1swQ ko'rinishida keladi).
+        // Token inputi maxfiylik uchun doim BO'SH bo'ladi, shuning uchun
+        // holat pill'i faqat inputga qarasa — token saqlangan bo'lsa ham
+        // "Sozlanmagan" deb ko'rsatardi (haqiqiy xato).
+        let tgSavedToken = '';
+
         function updateTgStatus(token, chatId, enabled) {
             const el = document.getElementById('tgStatusLine');
             if (!el) return;
@@ -1383,7 +1392,9 @@
                 const cid = document.getElementById('tgChatID');
                 const en = document.getElementById('tgEnabled');
                 if (!tk || !cid || !en) return;
-                token = tk.value; chatId = cid.value; enabled = en.checked;
+                // Input bo'sh — saqlangan token hisobga olinadi
+                token = String(tk.value || '').trim() || tgSavedToken;
+                chatId = cid.value; enabled = en.checked;
             }
             const filled = !!(String(token || '').trim() && String(chatId || '').trim());
             if (filled && enabled) {

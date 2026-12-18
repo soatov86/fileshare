@@ -10,13 +10,16 @@ package main
 // almashtiriladi (CI'da internet bo'lmasligi mumkin).
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func tgTestDB(t *testing.T) {
@@ -188,5 +191,290 @@ func TestNotifyTestPropagatesReason(t *testing.T) {
 	err := notifyTest()
 	if err == nil || !strings.Contains(err.Error(), "tokeni kiritilmagan") {
 		t.Errorf("notifyTest sababni bildirmadi: %v", err)
+	}
+}
+
+// ---------- HTML escape (fayl nomi xabarni buzmasligi kerak) ----------
+
+func TestTgEscape(t *testing.T) {
+	cases := map[string]string{
+		"hisobot.pdf":        "hisobot.pdf",
+		"hisobot<b>.pdf":     "hisobot&lt;b&gt;.pdf",
+		"a > b.xlsx":         "a &gt; b.xlsx",
+		"A & B":              "A &amp; B",
+		"<script>alert(1)</script>": "&lt;script&gt;alert(1)&lt;/script&gt;",
+	}
+	for in, want := range cases {
+		if got := tgEscape(in); got != want {
+			t.Errorf("tgEscape(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Fayl nomi foydalanuvchi nazoratida: "<b>" li nom xabar formatini buzadi,
+// "<script>" li nom esa injeksiya. Ikkalasi ham matn bo'lib qolishi kerak.
+func TestNotifyUploadEscapesUserInput(t *testing.T) {
+	tgTestDB(t)
+	db.SetSetting("tg_token", "123:ABC")
+	db.SetSetting("tg_chat_id", "176290084")
+	db.SetSetting("tg_enabled", "1")
+	db.SetSetting("tg_lang", "uz")
+
+	got := make(chan string, 1)
+	fakeTG(t, func(w http.ResponseWriter, r *http.Request) {
+		body := map[string]string{}
+		json.NewDecoder(r.Body).Decode(&body)
+		got <- body["text"]
+		fmt.Fprint(w, `{"ok":true}`)
+	})
+
+	notifyUploadMulti("ms8107", []string{"<script>zarar.pdf"}, "https://fs.local/s/abc", nil)
+
+	select {
+	case text := <-got:
+		if strings.Contains(text, "<script>") {
+			t.Errorf("fayl nomi HTML teg sifatida o'tdi (injeksiya): %q", text)
+		}
+		if !strings.Contains(text, "&lt;script&gt;") {
+			t.Errorf("fayl nomi escape qilinmagan: %q", text)
+		}
+		if !strings.Contains(text, "ms8107") {
+			t.Errorf("login yo'q: %q", text)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("xabar yuborilmadi")
+	}
+}
+
+// Bir nechta fayl — bitta xabar, "+N" ko'rinishida
+func TestNotifyUploadMultipleFiles(t *testing.T) {
+	tgTestDB(t)
+	db.SetSetting("tg_token", "123:ABC")
+	db.SetSetting("tg_chat_id", "176290084")
+	db.SetSetting("tg_enabled", "1")
+	db.SetSetting("tg_lang", "uz")
+
+	got := make(chan string, 1)
+	fakeTG(t, func(w http.ResponseWriter, r *http.Request) {
+		body := map[string]string{}
+		json.NewDecoder(r.Body).Decode(&body)
+		got <- body["text"]
+		fmt.Fprint(w, `{"ok":true}`)
+	})
+
+	notifyUploadMulti("alisher", []string{"bosh.pdf", "ilova1.xlsx", "ilova2.docx"}, "https://fs.local/s/xyz", nil)
+
+	select {
+	case text := <-got:
+		if !strings.Contains(text, "bosh.pdf (+2)") {
+			t.Errorf("ko'p fayl nomi noto'g'ri: %q", text)
+		}
+		if strings.Contains(text, "ilova1.xlsx") {
+			t.Errorf("barcha nomlar terib chiqdi (spam): %q", text)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("xabar yuborilmadi")
+	}
+}
+
+// ---------- ASOSIY REGRESSION: upload haqiqatan xabar yuboradimi ----------
+//
+// Bu test bo'lmaganda xato yashirin qoldi: notifyUpload funksiyasi yozilgan
+// edi, lekin handler uni chaqirmasdi. "Test xabar yuborish" ishlardi, chunki
+// u boshqa yo'l (notifyTest) orqali borardi — shuning uchun muammo sezilmadi.
+func TestHandleUploadSendsTelegramNotification(t *testing.T) {
+	tgTestDB(t)
+	db.SetSetting("tg_token", "123:ABC")
+	db.SetSetting("tg_chat_id", "176290084")
+	db.SetSetting("tg_enabled", "1")
+	db.SetSetting("tg_lang", "uz")
+	db.SetSetting("av_enabled", "0")
+
+	dir := t.TempDir()
+	oldCfg := cfg
+	cfg.DataDir = dir
+	cfg.MaxFileSize = 10 << 20
+	cfg.MaxTotalSize = 5 << 30
+	cfg.BaseURL = "https://fs.test"
+	cfg.RateLimit = 1000
+	loadRuntimeSettings()
+	t.Cleanup(func() { cfg = oldCfg })
+
+	msgs := make(chan string, 4)
+	fakeTG(t, func(w http.ResponseWriter, r *http.Request) {
+		body := map[string]string{}
+		json.NewDecoder(r.Body).Decode(&body)
+		msgs <- body["text"]
+		fmt.Fprint(w, `{"ok":true}`)
+	})
+
+	// multipart so'rov: bitta kichik fayl
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, err := mw.CreateFormFile("files", "hisobot-2026.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fw.Write([]byte("salom dunyo"))
+	// expires_days=3 -> muddat qatori ham tekshiriladi
+	mw.WriteField("expires_days", "3")
+	boundary := mw.Boundary()
+	mw.Close()
+
+	req := httptest.NewRequest("POST", "/api/upload", &buf)
+	req.Header.Set("Content-Type", "multipart/form-data; boundary="+boundary)
+	req.RemoteAddr = "10.142.55.77:41234"
+	w := httptest.NewRecorder()
+
+	handleUpload(w, req)
+
+	if w.Code != 200 {
+		t.Fatalf("upload javobi: %d, body: %s", w.Code, w.Body.String())
+	}
+
+	select {
+	case text := <-msgs:
+		if !strings.Contains(text, "hisobot-2026.txt") {
+			t.Errorf("xabarda fayl nomi yo'q: %q", text)
+		}
+		if !strings.Contains(text, "/s/") {
+			t.Errorf("xabarda havola yo'q: %q", text)
+		}
+		if !strings.Contains(text, "Muddat") {
+			t.Errorf("xabarda muddat yo'q (expires_days=3 berilgan): %q", text)
+		}
+		t.Logf("upload xabari: %s", strings.ReplaceAll(text, "\n", " | "))
+	case <-time.After(4 * time.Second):
+		t.Fatal("UPLOAD XABAR YUBORILMADI — notifyUpload handler'dan chaqirilmayapti")
+	}
+}
+
+// Bildirishnomalar o'chirilgan bo'lsa — yuklash baribir ishlashi va xabar
+// ketmasligi kerak
+func TestHandleUploadWorksWhenTelegramDisabled(t *testing.T) {
+	tgTestDB(t)
+	db.SetSetting("tg_token", "123:ABC")
+	db.SetSetting("tg_chat_id", "176290084")
+	db.SetSetting("tg_enabled", "0")
+	db.SetSetting("av_enabled", "0")
+
+	dir := t.TempDir()
+	oldCfg := cfg
+	cfg.DataDir = dir
+	cfg.MaxFileSize = 10 << 20
+	cfg.MaxTotalSize = 5 << 30
+	cfg.BaseURL = "https://fs.test"
+	cfg.RateLimit = 1000
+	loadRuntimeSettings()
+	t.Cleanup(func() { cfg = oldCfg })
+
+	called := make(chan struct{}, 1)
+	fakeTG(t, func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case called <- struct{}{}:
+		default:
+		}
+		fmt.Fprint(w, `{"ok":true}`)
+	})
+
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, _ := mw.CreateFormFile("files", "test.txt")
+	fw.Write([]byte("matn"))
+	boundary := mw.Boundary()
+	mw.Close()
+
+	req := httptest.NewRequest("POST", "/api/upload", &buf)
+	req.Header.Set("Content-Type", "multipart/form-data; boundary="+boundary)
+	req.RemoteAddr = "10.142.55.77:41235"
+	w := httptest.NewRecorder()
+	handleUpload(w, req)
+
+	if w.Code != 200 {
+		t.Fatalf("o'chirilgan Telegram yuklashni buzmasin: %d %s", w.Code, w.Body.String())
+	}
+	select {
+	case <-called:
+		t.Error("bildirishnomalar o'chiq, lekin xabar yuborildi")
+	case <-time.After(300 * time.Millisecond):
+	}
+}
+
+// ---------- notifyExpiredShares ----------
+func TestNotifyExpiredSharesSendsBeforeDelete(t *testing.T) {
+	tgTestDB(t)
+	db.SetSetting("tg_token", "123:ABC")
+	db.SetSetting("tg_chat_id", "176290084")
+	db.SetSetting("tg_enabled", "1")
+	db.SetSetting("tg_lang", "uz")
+
+	// Muddati TUGAGAN share yaratamiz
+	share, err := db.CreateShare(0, "", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// expires_at'ni o'tmishga qo'yamiz
+	if _, err := db.conn.Exec("UPDATE shares SET expires_at = datetime('now','-1 hour') WHERE id=?", share.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.InsertFile(share.ID, "hisobot.txt", 100, "text/plain", "abc.txt", 0, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	// DB o'qishi ishlayapti
+	exp := db.GetExpiredShares(20)
+	if len(exp) != 1 {
+		t.Fatalf("GetExpiredShares = %d ta, want 1", len(exp))
+	}
+	if len(exp[0].Files) != 1 || exp[0].Files[0] != "hisobot.txt" {
+		// Diagnostika: GetFilesByShare to'g'ridan-to'g'ri qaytarsin
+		fr, ferr := db.GetFilesByShare(exp[0].ID)
+		var raw int
+		db.conn.QueryRow("SELECT COUNT(*) FROM files WHERE share_id=?", exp[0].ID).Scan(&raw)
+		t.Fatalf("fayllar noto'g'ri: %v (GetFilesByShare: %d ta, err=%v, SQL COUNT=%d)",
+			exp[0].Files, len(fr), ferr, raw)
+	}
+
+	got := make(chan string, 2)
+	fakeTG(t, func(w http.ResponseWriter, r *http.Request) {
+		body := map[string]string{}
+		json.NewDecoder(r.Body).Decode(&body)
+		got <- body["text"]
+		fmt.Fprint(w, `{"ok":true}`)
+	})
+
+	notifyExpiredShares()
+
+	select {
+	case text := <-got:
+		if !strings.Contains(text, "hisobot.txt") {
+			t.Errorf("xabarda fayl nomi yo'q: %q", text)
+		}
+		if !strings.Contains(text, "muddati tugadi") {
+			t.Errorf("xabarda mazmun yo'q: %q", text)
+		}
+		t.Logf("muddat tugadi xabari: %s", strings.ReplaceAll(text, "\n", " | "))
+	case <-time.After(3 * time.Second):
+		t.Fatal("muddati tugagan share haqida xabar yuborilmadi")
+	}
+
+	// Ikkinchi marta — takrorlanmasligi kerak (o'chirish kechiksa, cron
+	// soatiga bir marta ishlaydi: spam bo'lmasligi kerak)
+	notifyExpiredShares()
+	select {
+	case text := <-got:
+		t.Errorf("xabar takrorlandi: %q", text)
+	case <-time.After(400 * time.Millisecond):
+	}
+
+	// Share o'chirilsa — xabar kaliti ham o'chirilishi kerak (aks holda
+	// settings jadvali cheksiz o'sadi)
+	if err := db.DeleteShare(share.ID); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	db.conn.QueryRow("SELECT COUNT(*) FROM settings WHERE key LIKE 'tg_expired_notified_%'").Scan(&n)
+	if n != 0 {
+		t.Errorf("o'chirilgan share kaliti qoldi: %d ta", n)
 	}
 }
