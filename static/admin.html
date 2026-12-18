@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/static/designs.css?v=6">
     <script src="/static/theme.js?v=3"></script>
     <script src="/static/design.js?v=5"></script>
-    <script src="/static/i18n.js?v=33"></script>
+    <script src="/static/i18n.js?v=34"></script>
 </head>
 <body>
     <div class="admin-layout">
@@ -1368,6 +1368,9 @@
         function searchFiles() {
             const q = document.getElementById('fileSearchInput').value.trim();
             const tbody = document.getElementById('searchBody');
+            // So'z o'zgardi — oldingi natira eskirgan hisoblanadi, aks holda
+            // "Hech narsa topilmadi: <eski so'z>" chalkash holat qoladi
+            searchLastQuery = q;
             if (!q) {
                 searchAll = [];
                 tbody.innerHTML = `<tr><td colspan="6" class="muted">${t('admin.search.enterWord')}</td></tr>`;
@@ -1379,8 +1382,10 @@
             fetch('/admin/api/search?q=' + encodeURIComponent(q))
                 .then(r => r.json())
                 .then(files => {
+                    // Foydalanuvchi javob kutib turganda so'zni o'zgartirsa —
+                    // bu eski javobni e'tiborsiz qoldiramiz
+                    if (searchLastQuery !== q) return;
                     searchAll = files || [];
-                    searchLastQuery = q;
                     document.getElementById('searchPagination').dataset.page = '1';
                     ['fsName','fsComment','fsSize','fsVersion','fsLink','fsCreated'].forEach(id => {
                         const el = document.getElementById(id);
@@ -1390,6 +1395,7 @@
                     fitTableHeights();
                 })
                 .catch(() => {
+                    if (searchLastQuery !== q) return;
                     searchAll = [];
                     tbody.innerHTML = `<tr><td colspan="6" style="color:var(--danger);">${t('admin.search.error')}</td></tr>`;
                     document.getElementById('searchCount').textContent = '';
@@ -1431,7 +1437,7 @@
             });
 
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="muted">${t('admin.search.notFound')}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="muted">${t('admin.search.noFilterMatch')}</td></tr>`;
                 countEl.textContent = '0 ' + t('admin.search.resultsUnit');
                 pagerEl.innerHTML = '';
                 return;
@@ -1467,8 +1473,19 @@
             });
         }
 
-        document.getElementById('fileSearchInput')?.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') searchFiles();
+        // Qidiruv: Enter / tugma bilan darhol, yozayotganda 400 ms kutib
+        let searchDebounce = null;
+        const searchInputEl = document.getElementById('fileSearchInput');
+        searchInputEl?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                clearTimeout(searchDebounce);
+                searchFiles();
+            }
+        });
+        searchInputEl?.addEventListener('input', () => {
+            clearTimeout(searchDebounce);
+            searchDebounce = setTimeout(searchFiles, 400);
         });
 
         loadStats(); loadDaily(); loadShares(); loadUsers(); loadServerStatus(); loadAnalytics(); loadAudit(); loadTelegram(); loadIPs(); loadSettings(); loadOnline(); load2FAStatus();
