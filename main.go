@@ -24,25 +24,25 @@ import (
 	"sync"
 	"time"
 
-	_ "modernc.org/sqlite"
-	"golang.org/x/crypto/bcrypt"
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
-	qrcode "github.com/skip2/go-qrcode"
 	"github.com/shirou/gopsutil/v3/host"
 	"github.com/shirou/gopsutil/v3/mem"
+	qrcode "github.com/skip2/go-qrcode"
+	"golang.org/x/crypto/bcrypt"
+	_ "modernc.org/sqlite"
 )
 
 // ---------- Config ----------
 
 type Config struct {
-	Port          string
-	DataDir       string
-	DBPath        string
-	MaxFileSize   int64
-	MaxTotalSize  int64
-	BaseURL       string
-	RateLimit     int // soatiga
+	Port         string
+	DataDir      string
+	DBPath       string
+	MaxFileSize  int64
+	MaxTotalSize int64
+	BaseURL      string
+	RateLimit    int // soatiga
 }
 
 var (
@@ -192,38 +192,38 @@ func jsonErr(w http.ResponseWriter, code int, msg string) {
 
 var errMessages = map[string][3]string{
 	// [uz, ru, en]
-	"not_found":        {"Havola topilmadi", "Ссылка не найдена", "Link not found"},
-	"file_not_found":   {"Fayl topilmadi", "Файл не найден", "File not found"},
-	"no_file":          {"Fayl yo'q", "Файл отсутствует", "No file"},
-	"expired":          {"Muddati tugagan", "Срок истёк", "Expired"},
-	"limit_reached":    {"Limit tugagan", "Лимит исчерпан", "Limit reached"},
-	"password_required":{"Parol kerak", "Требуется пароль", "Password required"},
-	"wrong_password":   {"Parol noto'g'ri", "Неверный пароль", "Wrong password"},
-	"no_permission":    {"Admin huquqi yo'q", "Нет прав администратора", "No admin permission"},
-	"method_not_allowed": {"Method not allowed", "Метод не разрешён", "Method not allowed"},
-	"rate_limited":     {"Juda ko'p yuklash — 1 soatdan keyin urinib ko'ring", "Слишком много загрузок — попробуйте через час", "Too many uploads — try again in an hour"},
-	"disk_full":        {"Server diski to'lgan — admin bilan bog'laning", "Диск сервера заполнен — свяжитесь с админом", "Server disk full — contact admin"},
-	"file_too_large":   {"Fayl juda katta yoki parse xato", "Файл слишком большой или ошибка разбора", "File too large or parse error"},
-	"share_create_err": {"Share yaratishda xato", "Ошибка создания ссылки", "Error creating link"},
-	"no_file_selected": {"Fayl tanlanmagan", "Файл не выбран", "No file selected"},
-	"link_no_password": {"Bu havola parolsiz", "Эта ссылка без пароля", "This link has no password"},
-	"not_available":    {"Mavjud emas", "Недоступно", "Not available"},
-	"file_required":    {"Fayl kerak", "Файл требуется", "File required"},
-	"bad_id":           {"Noto'g'ri ID", "Неверный ID", "Invalid ID"},
-	"preview_unsupported": {"Bu fayl turini ko'rib bo'lmaydi", "Этот тип файла нельзя просмотреть", "This file type cannot be previewed"},
-	"not_found_generic":{"Topilmadi", "Не найдено", "Not found"},
-	"user_not_found":   {"Foydalanuvchi topilmadi", "Пользователь не найден", "User not found"},
-	"backup_error":     {"Backup xato", "Ошибка резервной копии", "Backup error"},
-	"token_not_set":    {"Token sozlanmagan", "Токен не настроен", "Token not configured"},
-	"json_error":       {"JSON xato", "Ошибка JSON", "JSON error"},
-	"login_wrong":      {"Login yoki parol noto'g'ri", "Неверный логин или пароль", "Wrong username or password"},
-	"reg_short":        {"Login ≥3, parol ≥4 belgi", "Логин ≥3, пароль ≥4 символа", "Username ≥3, password ≥4 chars"},
+	"not_found":            {"Havola topilmadi", "Ссылка не найдена", "Link not found"},
+	"file_not_found":       {"Fayl topilmadi", "Файл не найден", "File not found"},
+	"no_file":              {"Fayl yo'q", "Файл отсутствует", "No file"},
+	"expired":              {"Muddati tugagan", "Срок истёк", "Expired"},
+	"limit_reached":        {"Limit tugagan", "Лимит исчерпан", "Limit reached"},
+	"password_required":    {"Parol kerak", "Требуется пароль", "Password required"},
+	"wrong_password":       {"Parol noto'g'ri", "Неверный пароль", "Wrong password"},
+	"no_permission":        {"Admin huquqi yo'q", "Нет прав администратора", "No admin permission"},
+	"method_not_allowed":   {"Method not allowed", "Метод не разрешён", "Method not allowed"},
+	"rate_limited":         {"Juda ko'p yuklash — 1 soatdan keyin urinib ko'ring", "Слишком много загрузок — попробуйте через час", "Too many uploads — try again in an hour"},
+	"disk_full":            {"Server diski to'lgan — admin bilan bog'laning", "Диск сервера заполнен — свяжитесь с админом", "Server disk full — contact admin"},
+	"file_too_large":       {"Fayl juda katta yoki parse xato", "Файл слишком большой или ошибка разбора", "File too large or parse error"},
+	"share_create_err":     {"Share yaratishda xato", "Ошибка создания ссылки", "Error creating link"},
+	"no_file_selected":     {"Fayl tanlanmagan", "Файл не выбран", "No file selected"},
+	"link_no_password":     {"Bu havola parolsiz", "Эта ссылка без пароля", "This link has no password"},
+	"not_available":        {"Mavjud emas", "Недоступно", "Not available"},
+	"file_required":        {"Fayl kerak", "Файл требуется", "File required"},
+	"bad_id":               {"Noto'g'ri ID", "Неверный ID", "Invalid ID"},
+	"preview_unsupported":  {"Bu fayl turini ko'rib bo'lmaydi", "Этот тип файла нельзя просмотреть", "This file type cannot be previewed"},
+	"not_found_generic":    {"Topilmadi", "Не найдено", "Not found"},
+	"user_not_found":       {"Foydalanuvchi topilmadi", "Пользователь не найден", "User not found"},
+	"backup_error":         {"Backup xato", "Ошибка резервной копии", "Backup error"},
+	"token_not_set":        {"Token sozlanmagan", "Токен не настроен", "Token not configured"},
+	"json_error":           {"JSON xato", "Ошибка JSON", "JSON error"},
+	"login_wrong":          {"Login yoki parol noto'g'ri", "Неверный логин или пароль", "Wrong username or password"},
+	"reg_short":            {"Login ≥3, parol ≥4 belgi", "Логин ≥3, пароль ≥4 символа", "Username ≥3, password ≥4 chars"},
 	"reg_invalid_username": {"Login faqat harf, raqam, . _ - bo'lishi mumkin", "Логин может содержать только буквы, цифры, . _ -", "Username may contain only letters, digits, . _ -"},
-	"reg_taken":        {"Bu login band", "Этот логин занят", "This username is taken"},
-	"reg_disabled":     {"Ro'yxatdan o'tish vaqtincha o'chirilgan", "Регистрация временно отключена", "Registration is temporarily disabled"},
-	"av_blocked":       {"Fayl(x)lar virusli deb topildi — yuklash bloklandi", "Файл(ы) определены как вирусные — загрузка заблокирована", "File(s) detected as malicious — upload blocked"},
-	"2fa_bad_code":     {"2FA kodi noto'g'ri", "Неверный код 2FA", "Invalid 2FA code"},
-	"2fa_not_setup":    {"2FA sozlanmagan", "2FA не настроена", "2FA is not configured"},
+	"reg_taken":            {"Bu login band", "Этот логин занят", "This username is taken"},
+	"reg_disabled":         {"Ro'yxatdan o'tish vaqtincha o'chirilgan", "Регистрация временно отключена", "Registration is temporarily disabled"},
+	"av_blocked":           {"Fayl(x)lar virusli deb topildi — yuklash bloklandi", "Файл(ы) определены как вирусные — загрузка заблокирована", "File(s) detected as malicious — upload blocked"},
+	"2fa_bad_code":         {"2FA kodi noto'g'ri", "Неверный код 2FA", "Invalid 2FA code"},
+	"2fa_not_setup":        {"2FA sozlanmagan", "2FA не настроена", "2FA is not configured"},
 }
 
 func detectLang(r *http.Request) int {
@@ -326,18 +326,26 @@ func main() {
 
 	// Template'lar
 	funcMap := template.FuncMap{
-		"humanSize": humanSize,
+		"humanSize":  humanSize,
 		"formatTime": formatTime,
 		"icon": func(mime string) string {
 			switch {
-			case strings.HasPrefix(mime, "image/"): return "🖼️"
-			case strings.HasPrefix(mime, "video/"): return "🎬"
-			case strings.HasPrefix(mime, "audio/"): return "🎵"
-			case mime == "application/pdf": return "📕"
-			case strings.HasPrefix(mime, "text/"): return "📝"
-			case strings.Contains(mime, "zip") || strings.Contains(mime, "compressed"): return "🗜️"
-			case strings.Contains(mime, "word") || strings.Contains(mime, "excel") || strings.Contains(mime, "sheet") || strings.Contains(mime, "presentation"): return "📊"
-			default: return "📄"
+			case strings.HasPrefix(mime, "image/"):
+				return "🖼️"
+			case strings.HasPrefix(mime, "video/"):
+				return "🎬"
+			case strings.HasPrefix(mime, "audio/"):
+				return "🎵"
+			case mime == "application/pdf":
+				return "📕"
+			case strings.HasPrefix(mime, "text/"):
+				return "📝"
+			case strings.Contains(mime, "zip") || strings.Contains(mime, "compressed"):
+				return "🗜️"
+			case strings.Contains(mime, "word") || strings.Contains(mime, "excel") || strings.Contains(mime, "sheet") || strings.Contains(mime, "presentation"):
+				return "📊"
+			default:
+				return "📄"
 			}
 		},
 		"canPreview": func(mime string) bool {
@@ -608,7 +616,11 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 
 				// 1-usul: sAMAccountName bilan to'g'ridan-to'g'ri bind (AD: DOMAIN\user yoki user)
 				_, e := ldapBind(ldapURL, username, password)
-				if e == nil { ldapOK = true } else { log.Printf("[LDAP] sAMAccountName bind failed: %v", e) }
+				if e == nil {
+					ldapOK = true
+				} else {
+					log.Printf("[LDAP] sAMAccountName bind failed: %v", e)
+				}
 
 				// 2-usul: DOMAIN\username (down-level)
 				if !ldapOK && ldapUserDomain != "" && !strings.Contains(username, "\\") {
@@ -617,13 +629,21 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 						dom = dom[:idx] // uzautomotors.com -> uzautomotors
 					}
 					_, e = ldapBind(ldapURL, dom+"\\"+username, password)
-					if e == nil { ldapOK = true } else { log.Printf("[LDAP] DOMAIN\\user bind failed: %v", e) }
+					if e == nil {
+						ldapOK = true
+					} else {
+						log.Printf("[LDAP] DOMAIN\\user bind failed: %v", e)
+					}
 				}
 
 				// 3-usul: UPN (user@domain.com)
 				if !ldapOK && ldapUserDomain != "" && !strings.Contains(username, "@") {
 					_, e = ldapBind(ldapURL, username+"@"+ldapUserDomain, password)
-					if e == nil { ldapOK = true } else { log.Printf("[LDAP] UPN bind failed: %v", e) }
+					if e == nil {
+						ldapOK = true
+					} else {
+						log.Printf("[LDAP] UPN bind failed: %v", e)
+					}
 				}
 
 				// 4-usul: to'liq DN (CN=username,base)
@@ -635,7 +655,11 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 						userDN = "CN=" + username + "," + ldapBase
 					}
 					_, e = ldapBind(ldapURL, userDN, password)
-					if e == nil { ldapOK = true } else { log.Printf("[LDAP] CN DN bind failed: %v", e) }
+					if e == nil {
+						ldapOK = true
+					} else {
+						log.Printf("[LDAP] CN DN bind failed: %v", e)
+					}
 				}
 
 				if ldapOK {
@@ -670,7 +694,7 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 							// LDAP filter: (sAMAccountName=username)
 							ldapFilter := "(sAMAccountName=" + username + ")"
 							log.Printf("[LDAP] searching attributes for %s with filter %s", username, ldapFilter)
-							
+
 							// Use ldapsearch command (more reliable than manual BER parsing)
 							attrs, searchErr := ldapSearchViaCommand(ldapURL, ldapBindDN, ldapBindPW, ldapBase, ldapFilter, []string{"displayName", "telephoneNumber", "department", "title"})
 							if searchErr != nil {
@@ -1433,19 +1457,19 @@ func handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" {
 		jsonOut(w, map[string]string{
-			"max_file_size":  strconv.FormatInt(cfg.MaxFileSize, 10),
-			"max_total_size": strconv.FormatInt(cfg.MaxTotalSize, 10),
-			"rate_limit":     strconv.Itoa(cfg.RateLimit),
-			"img_quality":    getImgSetting("img_quality", "82"),
-			"img_max_dim":    getImgSetting("img_max_dim", "2560"),
-			"img_threshold":  getImgSetting("img_threshold", "100"),
+			"max_file_size":        strconv.FormatInt(cfg.MaxFileSize, 10),
+			"max_total_size":       strconv.FormatInt(cfg.MaxTotalSize, 10),
+			"rate_limit":           strconv.Itoa(cfg.RateLimit),
+			"img_quality":          getImgSetting("img_quality", "82"),
+			"img_max_dim":          getImgSetting("img_max_dim", "2560"),
+			"img_threshold":        getImgSetting("img_threshold", "100"),
 			"registration_enabled": db.GetSetting("registration_enabled"),
-			"av_enabled":       db.GetSetting("av_enabled"),
-			"ldap_enabled": db.GetSetting("ldap_enabled"),
-			"ldap_url":     db.GetSetting("ldap_url"),
-			"ldap_base":    db.GetSetting("ldap_base"),
-			"ldap_bind_dn": db.GetSetting("ldap_bind_dn"),
-			"ldap_user_domain": db.GetSetting("ldap_user_domain"),
+			"av_enabled":           db.GetSetting("av_enabled"),
+			"ldap_enabled":         db.GetSetting("ldap_enabled"),
+			"ldap_url":             db.GetSetting("ldap_url"),
+			"ldap_base":            db.GetSetting("ldap_base"),
+			"ldap_bind_dn":         db.GetSetting("ldap_bind_dn"),
+			"ldap_user_domain":     db.GetSetting("ldap_user_domain"),
 		})
 		return
 	}
@@ -2024,7 +2048,7 @@ func handleQRCode(w http.ResponseWriter, r *http.Request) {
 		scheme = "https"
 	}
 	url := fmt.Sprintf("%s://%s/s/%s", scheme, r.Host, token)
-	
+
 	png, err := qrcode.Encode(url, qrcode.Medium, 256)
 	if err != nil {
 		http.Error(w, "QR xato", http.StatusInternalServerError)
@@ -2440,18 +2464,18 @@ func buildLDAPSearchRequest(baseDN, filter string, attributes []string) []byte {
 
 func parseLDAPSearchEntry(data []byte) map[string]string {
 	result := make(map[string]string)
-	
+
 	// LDAP search result entries contain attribute-value pairs in BER encoding
 	// Format: SEQUENCE { objectDN, partialAttributeList }
 	// partialAttributeList: SEQUENCE OF partialAttribute
 	// partialAttribute: SEQUENCE { attributeDesc, SET OF values }
 	// value: OCTET STRING
-	
+
 	// For simplicity, we'll use a more robust approach: convert to string and search for patterns
 	// This works because LDAP attribute names are ASCII and values are usually UTF-8
-	
+
 	str := string(data)
-	
+
 	// Helper to extract attribute value after attribute name
 	// Pattern: attribute_name followed by length byte(s) and then the value
 	extractAttr := func(attrName string) string {
@@ -2460,35 +2484,35 @@ func parseLDAPSearchEntry(data []byte) map[string]string {
 		if idx < 0 {
 			return ""
 		}
-		
+
 		// After the attribute name, there should be a SEQUENCE (0x30) containing values
 		// Skip to after the attribute name
-		
+
 		// Look for the first 0x04 (OCTET STRING) tag after this point
 		// But we need to skip the SET OF and other structures
 		// Simple approach: find "attrName" then look for readable text after it
-		
+
 		// Actually, let's use a different approach: find all occurrences of known patterns
 		// In LDAP response, after attribute name comes: 0x31 (SET) <len> 0x04 <len> <value>
-		
+
 		// Let's search for the pattern: attrName ... 0x31 ... 0x04 ... <value>
 		searchStart := idx + len(attrName)
 		if searchStart >= len(str) {
 			return ""
 		}
-		
+
 		// Find 0x31 (SET OF) after attribute name
 		setIdx := strings.IndexByte(str[searchStart:], 0x31)
 		if setIdx < 0 {
 			return ""
 		}
 		setIdx += searchStart
-		
+
 		// After 0x31, there's a length byte, then 0x04 (OCTET STRING)
 		if setIdx+2 >= len(str) {
 			return ""
 		}
-		
+
 		// Skip SET tag and its length
 		pos := setIdx + 1
 		// Read length (could be short or long form)
@@ -2498,13 +2522,13 @@ func parseLDAPSearchEntry(data []byte) map[string]string {
 			numLenBytes := int(str[pos] & 0x7F)
 			pos += numLenBytes + 1
 		}
-		
+
 		// Now should be at 0x04 (OCTET STRING)
 		if pos >= len(str) || str[pos] != 0x04 {
 			return ""
 		}
 		pos++
-		
+
 		// Read value length
 		if pos >= len(str) {
 			return ""
@@ -2522,7 +2546,7 @@ func parseLDAPSearchEntry(data []byte) map[string]string {
 				pos++
 			}
 		}
-		
+
 		// Extract value
 		if pos+valLen > len(str) {
 			return ""
@@ -2534,14 +2558,14 @@ func parseLDAPSearchEntry(data []byte) map[string]string {
 	result["telephoneNumber"] = extractAttr("telephoneNumber")
 	result["department"] = extractAttr("department")
 	result["title"] = extractAttr("title")
-	
+
 	return result
 }
 
 // ldapSearchViaCommand — serverda ldapsearch command orqali atributlarni olish
 func ldapSearchViaCommand(url, bindDN, bindPassword, searchBase, filter string, attributes []string) (map[string]string, error) {
 	result := make(map[string]string)
-	
+
 	// Parolni vaqtinchalik faylga yozish (ps'da ko'rinmasligi uchun)
 	pwFile, err := os.CreateTemp("", "ldap_pw_*")
 	if err != nil {
@@ -2550,7 +2574,7 @@ func ldapSearchViaCommand(url, bindDN, bindPassword, searchBase, filter string, 
 	defer os.Remove(pwFile.Name())
 	pwFile.WriteString(bindPassword)
 	pwFile.Close()
-	
+
 	// Build ldapsearch command — parol fayl orqali (-y)
 	args := []string{
 		"-x",
@@ -2561,41 +2585,41 @@ func ldapSearchViaCommand(url, bindDN, bindPassword, searchBase, filter string, 
 		filter,
 	}
 	args = append(args, attributes...)
-	
+
 	cmd := exec.Command("ldapsearch", args...)
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("ldapsearch failed: %v", err)
 	}
-	
+
 	// Parse LDIF output
 	lines := strings.Split(string(output), "\n")
-	
+
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		
+
 		// Check if this is an attribute line (attr: value)
 		parts := strings.SplitN(line, ":", 2)
 		if len(parts) == 2 {
 			attrName := strings.TrimSpace(parts[0])
 			attrValue := strings.TrimSpace(parts[1])
-			
+
 			// Skip dn and other non-attribute lines
-			if attrName == "dn" || attrName == "search" || attrName == "result" || 
-			   attrName == "numResponses" || attrName == "numEntries" || attrName == "numReferences" {
+			if attrName == "dn" || attrName == "search" || attrName == "result" ||
+				attrName == "numResponses" || attrName == "numEntries" || attrName == "numReferences" {
 				continue
 			}
-			
+
 			// Store in map (take first value if multiple)
 			if _, exists := result[attrName]; !exists {
 				result[attrName] = attrValue
 			}
 		}
 	}
-	
+
 	return result, nil
 }
 

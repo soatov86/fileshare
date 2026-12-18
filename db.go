@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite"
 	"golang.org/x/crypto/bcrypt"
+	_ "modernc.org/sqlite"
 )
 
 // ---------- Shifrlash (LDAP parol uchun) ----------
@@ -574,7 +574,7 @@ func (db *DB) CleanupOrphanFiles() int {
 			continue
 		}
 		if !dbFiles[e.Name()] {
-			if os.Remove(cfg.DataDir + "/" + e.Name()) == nil {
+			if os.Remove(cfg.DataDir+"/"+e.Name()) == nil {
 				removed++
 			}
 		}

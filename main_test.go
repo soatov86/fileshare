@@ -18,12 +18,12 @@ func TestSafeExt(t *testing.T) {
 	}{
 		{"photo.jpg", ".jpg"},
 		{"document.PDF", ".PDF"},
-		{"archive.tar.gz", ".gz"},           // filepath.Ext oxirgi nuqtadan keyisini beradi
-		{"../../etc/passwd.txt", ".txt"},    // ext o'zi toza — filename qismi muammo emas
-		{"evil;.txt", ".txt"},               // ";" filename'da, ext toza
+		{"archive.tar.gz", ".gz"},        // filepath.Ext oxirgi nuqtadan keyisini beradi
+		{"../../etc/passwd.txt", ".txt"}, // ext o'zi toza — filename qismi muammo emas
+		{"evil;.txt", ".txt"},            // ";" filename'da, ext toza
 		{"file.exe.sh", ".sh"},
 		{"noext", ""},
-		{"a.", ""},                          // juda qisqa
+		{"a.", ""},                            // juda qisqa
 		{"verylongextension.abcdefghijk", ""}, // >10 belgi
 		{"file+1.txt", ".txt"},
 		{"", ""},

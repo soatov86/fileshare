@@ -12,7 +12,7 @@ import (
 // Qoidalar: 5 ta noto'g'ri urinish → 15 daqiqa blok (IP + login bo'yicha)
 
 const (
-	loginMaxAttempts = 5
+	loginMaxAttempts   = 5
 	loginBlockDuration = 15 * time.Minute
 )
 
