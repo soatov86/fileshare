@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"encoding/json"
@@ -35,6 +35,7 @@ func maskSecret(s string) string {
 //   - text/html va image/svg+xml — DOMENDA SKRIPT BAJARADI (nosniff
 //     text/html ga yordam bermaydi) → matn ko'rinishiga o'tkaziladi;
 //   - noma'lum tur → attachment bilan yuklab olishga beriladi.
+//
 // inline=false bo'lsa fayl majburiy yuklab olinadi.
 func safePreviewContentType(mime string) (contentType string, inline bool) {
 	m := strings.ToLower(strings.TrimSpace(strings.Split(mime, ";")[0]))
@@ -265,6 +266,15 @@ func htmlErrPage(w http.ResponseWriter, r *http.Request, msgKey string, code int
 	w.Write([]byte(page))
 }
 
+// esc — istalgan foydalanuvchi ma'lumotini HTMLga chiqarishdan oldin himoya.
+//
+// Admin hisoboti (handleAdminReport) kabi joylarda HTML strings.Builder bilan
+// qo'lda yig'iladi. U yerga login, fayl nomi yoki token kabi tashqi ma'lumot
+// escape'siz tushsa — stored XSS bo'ladi: LDAP/panel orqali "<img src=x
+// onerror=...>" kabi login yaratib, admin hisobotni ochgan paytda skript
+// admin sessiyasida ishlaydi.
+func esc(s string) string { return html.EscapeString(s) }
+
 // langCode — indeksni brauzer kodi ga aylantiradi (uz|ru|en)
 func langCode(i int) string {
 	switch i {
@@ -297,12 +307,14 @@ var errMessages = map[string][3]string{
 	"no_permission":        {"Admin huquqi yo'q", "Нет прав администратора", "No admin permission"},
 	"method_not_allowed":   {"Method not allowed", "Метод не разрешён", "Method not allowed"},
 	"forbidden":            {"Ruxsat yo'q", "Нет доступа", "Forbidden"},
+	"unauthorized":         {"Tizimga kiring", "Войдите в систему", "Please log in"},
+	"description_too_long": {"Izoh juda uzun (maks. 200 belgi)", "Комментарий слишком длинный (макс. 200 символов)", "Description too long (max 200 characters)"},
 	"login_blocked":        {"Juda ko'p urinish — kutib turing", "Слишком много попыток — подождите", "Too many attempts — please wait"},
 	"ip_self_lockout":      {"Bu IP'ni o'chirsangiz, o'zingiz panelga kira olmas qolasiz", "Если удалить этот IP, вы сами не сможете войти в панель", "Removing this IP would lock you out of the panel"},
 	"password_too_short":   {"Parol kamida 8 belgidan iborat bo'lishi kerak", "Пароль должен содержать не менее 8 символов", "Password must be at least 8 characters"},
 	"rate_limited":         {"Juda ko'p yuklash — 1 soatdan keyin urinib ko'ring", "Слишком много загрузок — попробуйте через час", "Too many uploads — try again in an hour"},
-		"login_too_many":       {"Juda ko'p urinish — 5 daqiqadan keyin qayta urinib ko'ring", "Слишком много попыток — попробуйте через 5 минут", "Too many attempts — try again in 5 minutes"},
-		"too_many_requests":    {"Juda ko'p so'rov — biroz kutib turing", "Слишком много запросов — подождите немного", "Too many requests — please wait"},
+	"login_too_many":       {"Juda ko'p urinish — 5 daqiqadan keyin qayta urinib ko'ring", "Слишком много попыток — попробуйте через 5 минут", "Too many attempts — try again in 5 minutes"},
+	"too_many_requests":    {"Juda ko'p so'rov — biroz kutib turing", "Слишком много запросов — подождите немного", "Too many requests — please wait"},
 	"err.title":            {"Xato", "Ошибка", "Error"},
 	"err.back":             {"← Orqaga", "← Назад", "← Back"},
 	"disk_full":            {"Server diski to'lgan — admin bilan bog'laning", "Диск сервера заполнен — свяжитесь с админом", "Server disk full — contact admin"},

@@ -25,6 +25,9 @@ func registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/verify", handleVerifyPassword)
 	mux.HandleFunc("/api/file-versions/", handleFileVersions)
 	mux.HandleFunc("/api/file-info/", handleFileInfo)
+	// Izoh tahriri — frontend chaqirardi, endpoint yo'q edi (404).
+	// Huquq handler ichida tekshiriladi (faqat egasi/admin).
+	mux.HandleFunc("/api/file-desc/", handleFileDesc)
 
 	// User dashboard
 	mux.HandleFunc("/dashboard", handleDashboard)

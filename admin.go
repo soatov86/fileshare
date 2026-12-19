@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"encoding/json"
@@ -18,7 +18,7 @@ import (
 	"github.com/shirou/gopsutil/v3/host"
 	"github.com/shirou/gopsutil/v3/mem"
 	qrcode "github.com/skip2/go-qrcode"
-)// ---------- Admin handlers ----------
+) // ---------- Admin handlers ----------
 
 func handleAdminPage(w http.ResponseWriter, r *http.Request) {
 	u := requireAdmin(w, r)
@@ -179,7 +179,7 @@ func handleAdminUserAction(w http.ResponseWriter, r *http.Request) {
 			"had_local_pw": target.HasLocalPassword,
 			// O'z parolini almashtirgan admin ham chiqib ketadi (sessiyasi
 			// bekor qilindi) — frontend shunda panelni /login ga olib chiqadi
-			"self":         admin != nil && admin.ID == target.ID,
+			"self": admin != nil && admin.ID == target.ID,
 		})
 		return
 	}
@@ -241,7 +241,7 @@ func handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" {
 		jsonOut(w, map[string]string{
-			"max_file_size":        strconv.FormatInt(cfg.MaxFileSize, 10),
+			"max_file_size": strconv.FormatInt(cfg.MaxFileSize, 10),
 			// Panelda AMALDAGI qiymat ko'rsatiladi (env emas, DB'dan yuklangan)
 			"max_total_size":       strconv.FormatInt(limitMaxTotalSize.Load(), 10),
 			"rate_limit":           strconv.FormatInt(limitRatePerHour.Load(), 10),
@@ -360,8 +360,9 @@ func handleAdminBackup(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleAdminOrphans — yetim yozuvlarni ko'rish / tozalash (admin panel).
-//   GET  /admin/api/orphans -> quruq ko'rish
-//   POST /admin/api/orphans -> o'chirish
+//
+//	GET  /admin/api/orphans -> quruq ko'rish
+//	POST /admin/api/orphans -> o'chirish
 func handleAdminOrphans(w http.ResponseWriter, r *http.Request) {
 	u := requireAdmin(w, r)
 	if u == nil {
@@ -382,7 +383,6 @@ func handleAdminOrphans(w http.ResponseWriter, r *http.Request) {
 		"human": humanSize(b),
 	})
 }
-
 
 // handleAdminOnline — onlayn foydalanuvchilar (real-vaqt)
 func handleAdminOnline(w http.ResponseWriter, r *http.Request) {
@@ -516,8 +516,11 @@ func handleAdminReport(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+		// esc() — login (LDAP orqali istalgan belgi) va token HTMLga
+		// escape'siz tushsa, hisobotni ochgan admin sessiyasida skript
+		// ishlaydi (stored XSS)
 		sb.WriteString(fmt.Sprintf(`<tr><td>%s</td><td>%s</td><td>%d</td><td>%s</td><td>%s</td><td>%d</td><td>%s</td></tr>`,
-			s.Token[:12]+"…", user, len(files), humanSize(size), expiry, s.DownloadCount, status))
+			esc(s.Token[:12]+"…"), esc(user), len(files), humanSize(size), esc(expiry), s.DownloadCount, esc(status)))
 	}
 	sb.WriteString(`</table>`)
 
@@ -528,7 +531,7 @@ func handleAdminReport(w http.ResponseWriter, r *http.Request) {
 		if u.IsAdmin {
 			role = "Admin"
 		}
-		sb.WriteString(fmt.Sprintf(`<tr><td>%s</td><td>%s</td><td>%s</td></tr>`, u.Username, role, u.CreatedAt.Format("2006-01-02")))
+		sb.WriteString(fmt.Sprintf(`<tr><td>%s</td><td>%s</td><td>%s</td></tr>`, esc(u.Username), esc(role), u.CreatedAt.Format("2006-01-02")))
 	}
 	sb.WriteString(`</table>`)
 
@@ -858,7 +861,8 @@ func handleAdminIPs(w http.ResponseWriter, r *http.Request) {
 		// yoqiladi) va admin o'z IP'sini kiritmagan bo'lsa, joriy IP
 		// avtomatik qo'shiladi — aks holda admin o'zini ham blokib qo'yardi.
 		myIP := clientIP(r)
-		if len(ipAllowlist()) == 0 && !ipMatches(ip, myIP) {
+		current, failed := ipAllowlist()
+		if !failed && len(current) == 0 && !ipMatches(ip, myIP) {
 			if _, err := db.conn.Exec(`INSERT OR REPLACE INTO ip_allowlist (ip, comment) VALUES (?, ?)`,
 				myIP, "avtomatik (joriy admin) — lockout oldini olish"); err != nil {
 				log.Printf("[IP] joriy admin IP qo'shib bo'lmadi: %v", err)

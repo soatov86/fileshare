@@ -143,26 +143,37 @@ func rateLimitMiddleware(next http.Handler) http.Handler {
 //
 // Ro'yxat har bir admin so'rovida DB'dan o'qilmasligi uchun 30 soniyalik
 // kesh qilinadi; IP qo'shilganda/o'chirilganda darhol tozalanadi.
+// ipListFailed — ro'yxatni o'qishda xato bo'lganligi. true bo'lsa,
+// ipAllowed FAIL-CLOSED ishlaydi (panel yopiq), chunki bo'sh ro'yxat
+// "cheklov yo'q" deb o'qiladi.
 var (
 	ipListMu     sync.RWMutex
 	ipListCached []string
+	ipListFailed bool
 	ipListLoaded time.Time
 	ipListTTL    = 30 * time.Second
 )
 
-func ipAllowlist() []string {
+func ipAllowlist() ([]string, bool) {
 	ipListMu.RLock()
 	if time.Since(ipListLoaded) < ipListTTL {
-		list := ipListCached
+		list, failed := ipListCached, ipListFailed
 		ipListMu.RUnlock()
-		return list
+		return list, failed
 	}
 	ipListMu.RUnlock()
 
 	rows, err := db.conn.Query("SELECT ip FROM ip_allowlist")
 	if err != nil {
-		log.Printf("[IP] allowlist o'qib bo'lmadi: %v", err)
-		return nil
+		// FAIL-OPEN XATO EDI: avval bu yerda `return nil` qilinardi,
+		// ipAllowed esa bo'sh ro'yxatni "cheklov yo'q" deb o'qiydi. Ya'ni
+		// DB vaqtincha band bo'lsa yoki jurnal buzilsa, admin panel BUTUN
+		// TASHQI DUNYOGA ochiq qolardi — IP cheklovi bo'lgan holatda ham.
+		log.Printf("[IP] allowlist o'qib bo'lmadi, kirish vaqtincha yopiq: %v", err)
+		ipListMu.Lock()
+		ipListCached, ipListFailed, ipListLoaded = nil, true, time.Now()
+		ipListMu.Unlock()
+		return nil, true
 	}
 	defer rows.Close()
 	var list []string
@@ -173,24 +184,27 @@ func ipAllowlist() []string {
 		}
 	}
 	ipListMu.Lock()
-	ipListCached = list
-	ipListLoaded = time.Now()
+	ipListCached, ipListFailed, ipListLoaded = list, false, time.Now()
 	ipListMu.Unlock()
-	return list
+	return list, false
 }
 
 // invalidateIPAllowlist — IP ro'yxati o'zgarganda chaqiriladi.
 func invalidateIPAllowlist() {
 	ipListMu.Lock()
-	ipListCached = nil
-	ipListLoaded = time.Time{}
+	ipListCached, ipListFailed, ipListLoaded = nil, false, time.Time{}
 	ipListMu.Unlock()
 }
 
-// ipAllowed — berilgan IP admin panelga kira oladimi. Ro'yxat bo'sh — ha.
+// ipAllowed — berilgan IP admin panelga kira oladimi. Ro'yxat BO'SH bo'lsa
+// cheklov yo'q (paneldagi tavsif shuni va'da qiladi), lekin ro'yxatni O'QIB
+// BO'LMASA — rad etiladi (fail-closed).
 // Ro'yxatda IP yoki CIDR (10.142.33.0/24) yozilgan bo'lishi mumkin.
 func ipAllowed(ip string) bool {
-	list := ipAllowlist()
+	list, failed := ipAllowlist()
+	if failed {
+		return false
+	}
 	if len(list) == 0 {
 		return true
 	}

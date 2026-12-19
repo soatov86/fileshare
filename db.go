@@ -681,6 +681,24 @@ func (db *DB) CreateShare(userID int64, password string, expiresAt *time.Time, m
 	}, nil
 }
 
+// GetShareByID — ID bo'yicha share (izoh tahririda huquq tekshirish uchun).
+func (db *DB) GetShareByID(id int64) (*ShareRecord, error) {
+	s := &ShareRecord{}
+	var passwordHash string
+	var expires sql.NullTime
+	err := db.conn.QueryRow(`SELECT id, token, user_id, password_hash, expires_at, max_downloads, download_count, created_at FROM shares WHERE id = ?`, id).
+		Scan(&s.ID, &s.Token, &s.UserID, &passwordHash, &expires, &s.MaxDownloads, &s.DownloadCount, &s.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	s.HasPassword = passwordHash != ""
+	s.PasswordHash = passwordHash
+	if expires.Valid {
+		s.ExpiresAt = &expires.Time
+	}
+	return s, nil
+}
+
 func (db *DB) GetShareByToken(token string) (*ShareRecord, error) {
 	s := &ShareRecord{}
 	var passwordHash string
@@ -915,8 +933,6 @@ func (db *DB) DeleteOrphanRows(dryRun bool) (files, shares int, bytes int64, err
 	return files, shares, bytes, nil
 }
 
-
-
 // CleanupOrphanFiles — DB'da yo'q, diskda bor fayllarni o'chirish
 // (AV bloklangan, copy xato bo'lgan yoki qo'lda o'chirilgan share'lardan qolgan)
 func (db *DB) CleanupOrphanFiles() int {
@@ -974,6 +990,26 @@ func (db *DB) GetFilesByShare(shareID int64) ([]FileRecord, error) {
 		files = append(files, f)
 	}
 	return files, nil
+}
+
+// UpdateFileDescription — fayl izohini yangilaydi. Faqat bitta maydon,
+// shuning uchun boshqa ustunlarga tegmaydi.
+func (db *DB) UpdateFileDescription(fileID int64, description string) error {
+	res, err := db.conn.Exec("UPDATE files SET description = ? WHERE id = ?", description, fileID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// GetShareIDForFile — fayl qaysi share'ga tegishli (huquq tekshiruvi uchun).
+func (db *DB) GetShareIDForFile(fileID int64) (int64, error) {
+	var id int64
+	err := db.conn.QueryRow("SELECT share_id FROM files WHERE id = ?", fileID).Scan(&id)
+	return id, err
 }
 
 func (db *DB) GetFile(id int64) (*FileRecord, error) {

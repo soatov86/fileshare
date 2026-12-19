@@ -4,7 +4,10 @@ import (
 	"crypto/rand"
 	"encoding/base32"
 	"fmt"
+	"log"
 	"net/http"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/pquerna/otp/totp"
@@ -20,9 +23,59 @@ func generateTotpSecret() (string, error) {
 	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b), nil
 }
 
-// totpValidate — TOTP kodini tekshirish (30 soniya oyna, ±1 drift)
+// ---------- Replay himoyasi ----------
+//
+// TOTP.Validate bir kodni oynaning ISTALGAN paytida qayta-qayta qabul
+// qiladi: 30 soniya ichida bir marta ko'rilgan kodni (masalan ekranni
+// ko'rgan yoki screenshot olgan kishi, yoki log'da qolgan kod) yana
+// ishlatish mumkin edi. RFC 6238 shu xatti-harakatni taqiqlaydi: har bir
+// kod faqat BIR MARTA ishlatilishi kerak.
+//
+// Ishlatilgan kodlar xotirada saqlanadi (secret + kod kaliti bilan) va
+// kod oynasi o'tgach avtomatik tozalanadi — cheksiz o'smaydi.
+var (
+	totpUsedMu sync.Mutex
+	totpUsed   = map[string]time.Time{}
+)
+
+// totpReplayWindow — kod yana qancha vaqt qayta ishlatilmasligi kerakligi.
+// 90 s: ±1 drift oynasi (30+30) zaxira bilan.
+const totpReplayWindow = 90 * time.Second
+
+// totpConsume — kodni tekshiradi va TO'G'RI bo'lsa uni "sarflangan" deb
+// belgilaydi. Qayta ishlatilgan kod endi rad etiladi.
+func totpConsume(secret, code string) bool {
+	code = strings.TrimSpace(code)
+	if secret == "" || code == "" {
+		return false
+	}
+	if !totp.Validate(code, secret) {
+		return false
+	}
+
+	totpUsedMu.Lock()
+	defer totpUsedMu.Unlock()
+
+	now := time.Now()
+	// Eskilarni tozalash (har tekshiruvda, arzon)
+	for k, t := range totpUsed {
+		if now.Sub(t) > totpReplayWindow {
+			delete(totpUsed, k)
+		}
+	}
+
+	key := secret + "|" + code
+	if usedAt, ok := totpUsed[key]; ok && now.Sub(usedAt) <= totpReplayWindow {
+		log.Printf("[2FA] qayta ishlatilgan kod rad etildi")
+		return false
+	}
+	totpUsed[key] = now
+	return true
+}
+
+// totpValidate — eski nom bilan chaqiruvchilar uchun (replay himoyasi bilan).
 func totpValidate(secret, code string) bool {
-	return totp.Validate(code, secret)
+	return totpConsume(secret, code)
 }
 
 // totpQRCodePNG — QR kodni PNG sifatida yaratish (otoptik URI)

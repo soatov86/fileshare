@@ -3,9 +3,11 @@
 import (
 	"archive/zip"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -36,6 +38,13 @@ func handleSharePage(w http.ResponseWriter, r *http.Request) {
 	for _, f := range files {
 		totalSize += f.Size
 	}
+	// Izohni tahrirlash huquqi — handler'dagi tekshiruv bilan BIR XIL
+	// (handleFileDesc), aks holda tugma hammaga ko'rinib, bosganda 403
+	// chiqardi.
+	// Anonim yuklangan sharelarda (UserID==0) egani aniqlab bo'lmaydi,
+	// shuning uchun tahrirlash o'chirilgan.
+	visitor := getSessionUser(r)
+	canEdit := visitor != nil && (visitor.IsAdmin || (share.UserID > 0 && share.UserID == visitor.ID))
 	data := map[string]interface{}{
 		"Share":       share,
 		"Files":       files,
@@ -43,6 +52,7 @@ func handleSharePage(w http.ResponseWriter, r *http.Request) {
 		"HasPassword": share.HasPassword,
 		"Token":       token,
 		"Expires":     formatTime(share.ExpiresAt),
+		"CanEdit":     canEdit,
 	}
 	renderTmpl(w, "share.html", data)
 }
@@ -367,21 +377,141 @@ func handleShareExtend(w http.ResponseWriter, r *http.Request) {
 	jsonErrI18n(w, r, 404, "not_found_generic")
 }
 
+// ---------- Fayl izohi ----------
+
+// maxFileDescLen — izoh chegarasi. Frontend'dagi maxlength bilan mos:
+// chegara bo'lmasa, 10 MB li matn DB'ga yozilib, hisobot va share sahifasini
+// ochib bo'lmas qilardi.
+const maxFileDescLen = 200
+
+// handleFileDesc — POST /api/file-desc/{id} — fayl izohini yangilash.
+//
+// Bu endpoint frontend'da allaqachon chaqirilardi (share.html saveDesc /
+// clearDesc), lekin serverda UMUMAN YO'Q edi — har safar 404 qaytardi,
+// ya'ni izoh qo'shish funksiyasi ishlamas edi.
+//
+// Huquq: faqat fayl EGASI yoki ADMIN. Share havolasi bor har qanday kishi
+// tahrirlay olmasligi kerak — aks holda bir kishi boshqaning fayliga
+// "zararli" izoh yozib, qabul qiluvchini alday olardi.
+func handleFileDesc(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		jsonErrI18n(w, r, 405, "method_not_allowed")
+		return
+	}
+	user := getSessionUser(r)
+	if user == nil {
+		// Anonim foydalanuvchining fayli bo'lmaydi (yuklashda ham ID 0,
+		// lekin ularni hech kim tahrirlay olmasligi aniqroq bo'ladi)
+		jsonErrI18n(w, r, 401, "unauthorized")
+		return
+	}
+	idStr := strings.TrimPrefix(r.URL.Path, "/api/file-desc/")
+	fileID, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || fileID <= 0 {
+		jsonErrI18n(w, r, 400, "bad_id")
+		return
+	}
+
+	shareID, err := db.GetShareIDForFile(fileID)
+	if err != nil {
+		jsonErrI18n(w, r, 404, "not_found_generic")
+		return
+	}
+	share, err := db.GetShareByID(shareID)
+	if err != nil {
+		jsonErrI18n(w, r, 404, "not_found_generic")
+		return
+	}
+	if !user.IsAdmin && !(share != nil && share.UserID == user.ID) {
+		jsonErrI18n(w, r, 403, "forbidden")
+		return
+	}
+
+	desc := strings.TrimSpace(r.FormValue("description"))
+	if len([]rune(desc)) > maxFileDescLen {
+		jsonErrI18n(w, r, 400, "description_too_long")
+		return
+	}
+	if err := db.UpdateFileDescription(fileID, desc); err != nil {
+		jsonErrI18n(w, r, 404, "not_found_generic")
+		return
+	}
+	db.AddAudit(user.Username, "file_desc", fmt.Sprintf("file=%d len=%d", fileID, len(desc)), clientIP(r))
+	jsonOut(w, map[string]interface{}{"ok": true, "description": desc})
+}
+
 // ---------- ZIP ----------
 
+// writeZip — share fayllarini arxivga yozadi.
+//
+// Eski versiya har bir faylni os.ReadFile bilan BUTUNLIGICHA xotiraga
+// olardi: 2 GB limit bilan 3–4 ta katta faylli arxiv so'rovi jarayonni
+// OOM bilan qulatardi (butun xizmat — bitta protsess). Endi fayl diskdan
+// oqim ko'rinishida ko'chiriladi (io.Copy), xotiraga bir necha o'n KB sig'im
+// bilan tushadi.
+//
+// Qo'shimcha himoyalar:
+//   - fayl nomi tozalanadi: "..\win.txt" kabi nom arxivni ochganda papkadan
+//     tashqariga chiqaradi (zip slip); yo'l komponentlari olib tashlanadi
+//   - bir xil nomli fayllarga "(1)", "(2)" qo'shiladi — aks holda ko'pgina
+//     unzip dasturlari ustiga yozib, faylni yo'qotadi
 func writeZip(w http.ResponseWriter, files []FileRecord, dataDir string) error {
 	zw := zip.NewWriter(w)
+	seen := make(map[string]int, len(files))
+
 	for _, f := range files {
-		data, err := os.ReadFile(filepath.Join(dataDir, f.StorageName))
+		src, err := os.Open(filepath.Join(dataDir, f.StorageName))
 		if err != nil {
-			continue
+			continue // fayl diskda yo'q — arxivni buzmaymiz
 		}
-		header := &zip.FileHeader{Name: f.OriginalName, Method: zip.Deflate}
+		name := zipSafeName(f.OriginalName, seen)
+		header := &zip.FileHeader{Name: name, Method: zip.Deflate}
+		if st, serr := src.Stat(); serr == nil {
+			header.Modified = st.ModTime()
+		}
 		fw, err := zw.CreateHeader(header)
 		if err != nil {
+			src.Close()
 			return err
 		}
-		fw.Write(data)
+		if _, err := io.Copy(fw, src); err != nil {
+			src.Close()
+			return err
+		}
+		src.Close()
 	}
 	return zw.Close()
+}
+
+// zipSafeName — arxiv ichidagi xavfsiz, noyob nom.
+//
+// seen — qaysi nomlar band. Har urinishda hisoblagich o'sib boradi, shuning
+// uchun sikl cheksiz aylanmaydi. Oddiy "seen[n]==1 bo'lsa (1) qo'shish"
+// yondashuvi "a.txt", "a(1).txt", "a.txt" ketma-ketligida ikkinchi
+// nom bilan to'qnashib, fayllardan birini yo'qotardi.
+func zipSafeName(raw string, seen map[string]int) string {
+	// Backslash AVVAL slash'ga aylantiriladi: server Linux'da ishlaydi va
+	// u yerda filepath.Base uchun "\" ajratgich EMAS — "C:\Windows\a.exe"
+	// butunligicha qolardi. Windows mijozlardan keladigan nomlar shu
+	// sababli to'g'ri tozalanmas edi.
+	n := strings.ReplaceAll(raw, "\\", "/")
+	n = path.Base(strings.TrimSpace(n))
+	n = strings.NewReplacer("..", "_", "/", "_", ":", "_", "*", "_",
+		"?", "_", "\"", "_", "<", "_", ">", "_", "|", "_").Replace(n)
+	n = strings.Trim(n, " .")
+	if n == "" {
+		n = "file"
+	}
+	ext := path.Ext(n)
+	stem := strings.TrimSuffix(n, ext)
+
+	// Bo'sh nomgacha (1), (2), ... ketma-ketligi. Hisoblagich har safar
+	// 1 dan boshlanadi: "seen[n] ni oldindan oshirib, keyin nomlash"
+	// usuli (1) ni o'tkazib yuborardi (test topdi).
+	candidate := n
+	for k := 1; seen[candidate] > 0; k++ {
+		candidate = fmt.Sprintf("%s(%d)%s", stem, k, ext)
+	}
+	seen[candidate]++
+	return candidate
 }
