@@ -234,6 +234,54 @@ func TestUrlOrRelative(t *testing.T) {
 	}
 }
 
+// ---------- Versiyalar zanjiri ----------
+
+// parent_id zanjiri tsiklga kirsa (yoki ildiz topilmasa) versiyalar
+// ro'yxati BUTUN foydalanuvchilarning ildiz fayllarini qaytarmasligi
+// kerak: avval rootFileID = 0 qolib, so'rov "WHERE id = 0 OR parent_id = 0"
+// bo'lib ketardi — begona fayl nomlari va izohlari ochilardi.
+func TestGetFileVersionsNoCycleLeak(t *testing.T) {
+	newAudit2DB(t)
+	alice := mustAdmin(t, "alice_v")
+	bob := mustAdmin(t, "bob_v")
+
+	// Alisening ildiz fayllari (bosib ko'rilmasligi kerak)
+	ash, _ := db.CreateShare(alice.ID, "", nil, 0)
+	for i := 0; i < 3; i++ {
+		storage := "alisa-ildiz-" + strconv.Itoa(i) + ".txt"
+		os.WriteFile(filepath.Join(cfg.DataDir, storage), []byte("alisa"), 0644)
+		db.InsertFile(ash.ID, storage, 5, "text/plain", storage, 0, "ALISENING SIRLI IZOH")
+	}
+
+	// Bobning tsikldagi zanjiri: A -> B -> A
+	bsh, _ := db.CreateShare(bob.ID, "", nil, 0)
+	os.WriteFile(filepath.Join(cfg.DataDir, "bob-a.txt"), []byte("a"), 0644)
+	os.WriteFile(filepath.Join(cfg.DataDir, "bob-b.txt"), []byte("b"), 0644)
+	db.InsertFile(bsh.ID, "bob-a.txt", 1, "text/plain", "bob-a.txt", 0, "")
+	db.InsertFile(bsh.ID, "bob-b.txt", 1, "text/plain", "bob-b.txt", 0, "")
+	var aID, bID int64
+	db.conn.QueryRow("SELECT id FROM files WHERE storage_name='bob-a.txt'").Scan(&aID)
+	db.conn.QueryRow("SELECT id FROM files WHERE storage_name='bob-b.txt'").Scan(&bID)
+	db.conn.Exec("UPDATE files SET parent_id = ? WHERE id = ?", bID, aID)
+	db.conn.Exec("UPDATE files SET parent_id = ? WHERE id = ?", aID, bID)
+
+	_, err := db.GetFileVersions(aID)
+	if err == nil {
+		t.Fatal("tsiklli zanjirda xato qaytarilmadi")
+	}
+
+	// O'zi ildiz bo'lgan fayl esa ishlayotgan bo'lishi kerak
+	var aliceRoot int64
+	db.conn.QueryRow("SELECT id FROM files WHERE storage_name LIKE 'alisa-ildiz%' LIMIT 1").Scan(&aliceRoot)
+	vers, err := db.GetFileVersions(aliceRoot)
+	if err != nil {
+		t.Fatalf("oddiy ildiz fayl versiyalari buzildi: %v", err)
+	}
+	if len(vers) == 0 {
+		t.Fatal("versiyalar ro'yxati bo'sh qoldi")
+	}
+}
+
 // QR kod ishonchsiz Host bilan xato berishi kerak (telefon skaneri
 // begona domenga bormasligi uchun).
 func TestQRCodeRejectsUntrustedHost(t *testing.T) {

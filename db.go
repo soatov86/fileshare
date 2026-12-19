@@ -1214,28 +1214,43 @@ func (db *DB) GetFileByStorage(storageName string) (*FileRecord, error) {
 // GetFileVersions — faylning barcha versiyalarini qaytaradi (oxirgi versiya birinchi)
 func (db *DB) GetFileVersions(fileID int64) ([]FileRecord, error) {
 	// Avval joriy faylni topamiz
-	var rootID int64
 	var parentID int64
-	err := db.conn.QueryRow("SELECT COALESCE(parent_id, 0), version FROM files WHERE id = ?", fileID).Scan(&parentID, &rootID)
-	if err != nil {
+	if err := db.conn.QueryRow("SELECT COALESCE(parent_id, 0) FROM files WHERE id = ?", fileID).Scan(&parentID); err != nil {
 		return nil, err
 	}
 	// Agar bu root bo'lsa — parent_id = 0, barcha bolalar + o'zi
 	// Agar bu bola bo'lsa — root'ni topib, barcha versiyalarni olamiz
-	var rootFileID int64
-	if parentID == 0 {
-		rootFileID = fileID
-	} else {
-		// Root'gacha ko'tarilamiz
+	rootFileID := fileID
+	if parentID != 0 {
+		rootFileID = 0
 		currentID := fileID
+		seen := map[int64]bool{fileID: true}
 		for i := 0; i < 50; i++ { // himoya: cheksiz sikl
 			var pid int64
-			err := db.conn.QueryRow("SELECT COALESCE(parent_id, 0) FROM files WHERE id = ?", currentID).Scan(&pid)
-			if err != nil || pid == 0 {
+			if err := db.conn.QueryRow("SELECT COALESCE(parent_id, 0) FROM files WHERE id = ?", currentID).Scan(&pid); err != nil {
+				break
+			}
+			if pid == 0 {
 				rootFileID = currentID
 				break
 			}
+			// parent_id zanjiri tsiklga kirsa (A->B->A: qo'lda tahrirlangan
+			// yoki buzilgan ma'lumot) oldin cheklangan takrorlarsiz 0 da
+			// qolardi. So'rov esa "WHERE id = 0 OR parent_id = 0" bo'lib,
+			// BUTUN foydalanuvchilarning ildiz fayllarini qaytarardi —
+			// ya'ni versiyalar ro'yxati orqali begona fayl nomlari va
+			// izohlari ochilardi. Endi tsikl aniqlansa xato qaytamiz.
+			if seen[pid] {
+				return nil, fmt.Errorf("fayl versiyalari zanjirida tsikl (id=%d)", pid)
+			}
+			seen[pid] = true
 			currentID = pid
+		}
+		if rootFileID == 0 {
+			// Root topilmadi (chuqurlik chegarasi yoki buzilgan zanjir) —
+			// 0 bilan so'rov yubormaymiz: u barcha ildiz fayllarni
+			// qaytarardi.
+			return nil, fmt.Errorf("fayl versiyalari ildizini topib bo'lmadi (id=%d)", fileID)
 		}
 	}
 	rows, err := db.conn.Query(`SELECT id, share_id, original_name, size, mime_type, storage_name, created_at, COALESCE(description,''), version, COALESCE(parent_id,0), COALESCE(folder_id,0) FROM files WHERE id = ? OR parent_id = ? ORDER BY version DESC`, rootFileID, rootFileID)
