@@ -205,15 +205,20 @@ function showResult(result) {
         result.file_count === 1 ? result.files[0].name : `${result.file_count} ${t('app.filesCount')}`;
     document.getElementById('resultSize').textContent = formatSize(result.size);
     document.getElementById('resultExpiry').textContent = result.expires_at;
-    document.getElementById('shareUrl').value = result.url;
+    // Server BASE_URL sozlanmagan bo'lsa nisbiy yo'l qaytaradi (Host
+    // sarlavhasi ishonchsiz — uni havolaga qo'yish mumkin emas). Uni
+    // shu sahifaning origin'i bilan to'ldiramiz.
+    let shareURL = result.url || ('/s/' + result.token);
+    if (shareURL.startsWith('/')) shareURL = location.origin + shareURL;
+    document.getElementById('shareUrl').value = shareURL;
 
     // QR kod (server tomonidan generatsiya qilinadi)
     document.getElementById('qrImage').src = '/api/qr/' + result.token;
     document.getElementById('qrDownload').href = '/api/qr/' + result.token;
 
     // Telegram va Email
-    const text = `${t('app.fileLink')}: ${result.url}`;
-    document.getElementById('tgLink').href = `https://t.me/share/url?url=${encodeURIComponent(result.url)}&text=${encodeURIComponent(text)}`;
+    const text = `${t('app.fileLink')}: ${shareURL}`;
+    document.getElementById('tgLink').href = `https://t.me/share/url?url=${encodeURIComponent(shareURL)}&text=${encodeURIComponent(text)}`;
     document.getElementById('mailLink').href = `mailto:?subject=${encodeURIComponent(t('app.fileLink'))}&body=${encodeURIComponent(text)}`;
 }
 

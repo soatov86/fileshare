@@ -130,7 +130,30 @@ func handleAdminUserAction(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "DELETE" {
 		var uname string
 		db.conn.QueryRow("SELECT username FROM users WHERE id = ?", id).Scan(&uname)
-		db.DeleteUser(id)
+
+		// Oxirgi adminni o'chirish — tizimni boshqaruvchisiz qoldiradi:
+		// keyin hech kim foydalanuvchi/create, sozlama, blok yoki parol
+		// tiklay olmaydi (panelga kiradigan admin qolmaydi). Buni
+		// faqat ikkinchi bir admin qolganida ruxsat etamiz.
+		if id == admin.ID {
+			jsonErrI18n(w, r, 400, "cannot_delete_self")
+			return
+		}
+		var adminCount int
+		db.conn.QueryRow("SELECT COUNT(*) FROM users WHERE is_admin = 1").Scan(&adminCount)
+		if adminCount <= 1 {
+			var isAdmin int
+			db.conn.QueryRow("SELECT is_admin FROM users WHERE id = ?", id).Scan(&isAdmin)
+			if isAdmin == 1 {
+				jsonErrI18n(w, r, 400, "last_admin")
+				return
+			}
+		}
+
+		if err := db.DeleteUser(id); err != nil {
+			jsonErrI18n(w, r, 500, "db_error")
+			return
+		}
 		db.AddAudit("admin", "user_delete", fmt.Sprintf("user=%s id=%d", uname, id), clientIP(r))
 		jsonOut(w, map[string]bool{"ok": true})
 		return
@@ -961,12 +984,17 @@ func handleQRCode(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "token required", http.StatusBadRequest)
 		return
 	}
-	// To'liq havolani yaratish
-	scheme := "http"
-	if r.TLS != nil {
-		scheme = "https"
+	// QR kod telefon kamerasi bilan skanerlanadi — undagi manzil
+	// absolut va ISHONCHLI bo'lishi shart. Avval r.Host ishlatilardi:
+	// Host sarlavhasini mijoz yuborgani uchun hujumchi QR kodga o'z
+	// domenini qo'yib, xodimni (yoki uning telefonini) begona saytga
+	// yo'naltira olar edi.
+	base := publicBaseURL(r)
+	if base == "" {
+		http.Error(w, "QR kod uchun domen sozlanmagan (BASE_URL yoki TRUSTED_HOSTS)", http.StatusBadRequest)
+		return
 	}
-	url := fmt.Sprintf("%s://%s/s/%s", scheme, r.Host, token)
+	url := base + "/s/" + token
 
 	png, err := qrcode.Encode(url, qrcode.Medium, 256)
 	if err != nil {

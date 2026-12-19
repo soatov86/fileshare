@@ -377,7 +377,10 @@ func handleFolders(w http.ResponseWriter, r *http.Request) {
 				jsonErrI18n(w, r, 403, "forbidden")
 				return
 			}
-			db.DeleteFolder(id)
+			if err := db.DeleteFolder(id); err != nil {
+				jsonErrI18n(w, r, 500, "db_error")
+				return
+			}
 			db.AddAudit(u.Username, "folder_delete", fmt.Sprintf("folder_id=%d", id), clientIP(r))
 		}
 		jsonOut(w, map[string]bool{"ok": true})

@@ -15,6 +15,75 @@ import (
 	"time"
 )
 
+// ---------- ishonchli host / asosiy URL ----------
+
+// publicBaseURL — foydalanuvchiga va Telegram'ga beriladigan havola
+// asosi (masalan https://fs.uzautomotors.com).
+//
+// Nega oddiy emas: avval `r.Host` ishlatilardi. Host sarlavhasini MIJOZ
+// yuboradi — ya'ni hujumchi `Host: evil.example` deb so'rov yuborsa,
+// server o'sha nomni havolalarga qo'yib qaytardi:
+//   - upload javobidagi "url" maydoni;
+//   - QR kod va admin paneldagi havola;
+//   - Telegram xabaridagi havola.
+//
+// Ya'ni xodim ishonchli kanal orqali SOXTA domenni ko'rardi (fishing) va
+// parol bilan himoyalangan havola ham begona domenga yo'nalar edi.
+//
+// Tartib:
+//  1. BASE_URL — aniq sozlama (ishlab chiqarishda shu ishlatilishi kerak).
+//  2. Host oq ro'yxatda (TRUSTED_HOSTS, vergul bilan) bo'lsa — shu Host.
+//  3. Aks holda bo'sh satr: chaqiruvchi nisbiy havola ishlatadi yoki
+//     Telegram xabarini yubormaydi (xato domenni ko'rsatishdan yaxshiroq).
+func publicBaseURL(r *http.Request) string {
+	if cfg.BaseURL != "" {
+		return strings.TrimRight(cfg.BaseURL, "/")
+	}
+	if host := r.Host; host != "" && hostIsTrusted(host) {
+		scheme := "http"
+		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+			scheme = "https"
+		}
+		return scheme + "://" + host
+	}
+	return ""
+}
+
+// urlOrRelative — to'liq havola yoki (domen noma'lum bo'lsa) nisbiy yo'l.
+// Frontend nisbiy yo'lni o'z origin'i bilan to'ldiradi, shuning uchun
+// foydalanuvchi baribir ishlaydigan havolani ko'radi — lekin unda
+// hujumchi tanlagan domen bo'lmaydi.
+func urlOrRelative(baseURL, token string) string {
+	if baseURL == "" {
+		return "/s/" + token
+	}
+	return baseURL + "/s/" + token
+}
+
+// hostIsTrusted — Host sarlavhasi administrator ruxsat etgan ro'yxatdami.
+func hostIsTrusted(host string) bool {
+	list := getEnv("TRUSTED_HOSTS", "")
+	if list == "" {
+		return false
+	}
+	host = strings.ToLower(strings.TrimSpace(host))
+	// Portni tashlab, faqat nomni solishtiramiz (host:port kelishi mumkin)
+	name := host
+	if i := strings.LastIndex(host, ":"); i > 0 && !strings.Contains(host[i:], "]") {
+		name = host[:i]
+	}
+	for _, h := range strings.Split(list, ",") {
+		h = strings.ToLower(strings.TrimSpace(h))
+		if h == "" {
+			continue
+		}
+		if h == host || h == name {
+			return true
+		}
+	}
+	return false
+}
+
 // ---------- fon gorutinlari ----------
 
 // safeGo — goroutine'ni panic'dan himoyalab ishga tushiradi.
@@ -348,6 +417,8 @@ var errMessages = map[string][3]string{
 	"preview_unsupported":  {"Bu fayl turini ko'rib bo'lmaydi", "Этот тип файла нельзя просмотреть", "This file type cannot be previewed"},
 	"not_found_generic":    {"Topilmadi", "Не найдено", "Not found"},
 	"user_not_found":       {"Foydalanuvchi topilmadi", "Пользователь не найден", "User not found"},
+	"cannot_delete_self":   {"O'zingizning hisobingizni o'chira olmaysiz", "Вы не можете удалить собственную учётную запись", "You cannot delete your own account"},
+	"last_admin":           {"Bu oxirgi administrator — o'chirilsa panelni boshqaradigan qolmaydi", "Это последний администратор — после удаления панель останется без управления", "This is the last administrator — the panel would be left unmanaged"},
 	"backup_error":         {"Backup xato", "Ошибка резервной копии", "Backup error"},
 	"token_not_set":        {"Token sozlanmagan", "Токен не настроен", "Token not configured"},
 	"json_error":           {"JSON xato", "Ошибка JSON", "JSON error"},

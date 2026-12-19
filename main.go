@@ -584,14 +584,9 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	baseURL := cfg.BaseURL
-	if baseURL == "" {
-		scheme := "http"
-		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-			scheme = "https"
-		}
-		baseURL = scheme + "://" + r.Host
-	}
+	// publicBaseURL — Host sarlavhasi ishonchsiz: uni to'g'ridan-to'g'ri
+	// ishlatish havolalarni soxta domenga yo'naltirishi mumkin edi.
+	baseURL := publicBaseURL(r)
 
 	expiryStr := "Hech qachon"
 	if expiresAt != nil {
@@ -614,15 +609,25 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 			names = append(names, f.OriginalName)
 		}
 		uploader := usernameOrAnon(r)
-		shareURL := baseURL + "/s/" + share.Token
-		safeGo("notifyUploadMulti", func() {
-			notifyUploadMulti(uploader, names, shareURL, expiresAt)
-		})
+		// Telegramga FAQAT aniq (sozlangan yoki ishonchli) domen bilan
+		// yuboramiz: Host sarlavhasidagi nom ishonchsiz, uni xabarga
+		// qo'yish — xodimga soxta havola yuborish bo'lardi. Domen
+		// sozlanmagan bo'lsa xabar yuborilmaydi (log'da ko'rsatiladi).
+		if baseURL != "" {
+			shareURL := baseURL + "/s/" + share.Token
+			safeGo("notifyUploadMulti", func() {
+				notifyUploadMulti(uploader, names, shareURL, expiresAt)
+			})
+		} else {
+			log.Printf("[TG] yuklash bildirishnomasi yuborilmadi: BASE_URL/TRUSTED_HOSTS sozlanmagan (token=%s)", safeTokenPrefix(share.Token))
+		}
 	}
 
 	jsonOut(w, map[string]interface{}{
-		"token":      share.Token,
-		"url":        baseURL + "/s/" + share.Token,
+		"token": share.Token,
+		// Domen noma'lum bo'lsa nisbiy yo'l beramiz — frontend uni
+		// o'z origin'i bilan to'ldiradi.
+		"url":        urlOrRelative(baseURL, share.Token),
 		"expires_at": expiryStr,
 		"size":       totalSize,
 		"files":      savedFiles,

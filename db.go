@@ -1572,6 +1572,16 @@ func (db *DB) CreateFolder(userID int64, name, color string, parentID int64) (in
 	if color == "" {
 		color = "#8b5cf6"
 	}
+	// parent_id — foydalanuvchi yuboradigan qiymat. Uning egaligi
+	// tekshirilmasa, begona papkaning ID'sini berib, o'sha papkaning
+	// "ichida" papka yaratish mumkin edi; o'sha papkani ochganda begona
+	// papka nom ko'rinardi. Begona/yo'q parent — ildizga tushadi.
+	if parentID > 0 {
+		var pOwner int64
+		if err := db.conn.QueryRow("SELECT user_id FROM folders WHERE id = ?", parentID).Scan(&pOwner); err != nil || pOwner != userID {
+			parentID = 0
+		}
+	}
 	res, err := db.conn.Exec("INSERT INTO folders (user_id, name, color, parent_id) VALUES (?, ?, ?, ?)", userID, name, color, parentID)
 	if err != nil {
 		return 0, err
@@ -1600,11 +1610,23 @@ func (db *DB) GetFolders(userID int64, parentID int64) ([]map[string]interface{}
 	return folders, nil
 }
 
+// DeleteFolder — papkani o'chiradi, ichidagilarni o'chirmay ildizga chiqaradi.
+//
+// Diqqat: ichidagi fayl va papkalarni "ildizga ko'chirish" FAQAT shu papka
+// egasining obyektlariga tegishi kerak. Avval `parent_id = ?` bo'lgan
+// HAMMA papka ko'chirilardi — ya'ni boshqa foydalanuvchining papkasi (ID
+// tasodifan to'g'ri kelib qolsa yoki eski ma'lumotlarda qolgan bo'lsa)
+// egasining ko'rinadigan daraxtidan yo'qolardi: fayllari joyida, lekin
+// foydalanuvchi ularni topa olmas edi.
 func (db *DB) DeleteFolder(id int64) error {
+	var owner int64
+	if err := db.conn.QueryRow("SELECT user_id FROM folders WHERE id = ?", id).Scan(&owner); err != nil {
+		return err
+	}
 	// Katalogdagi fayllarni katalogsiz qilamiz (o'chirmaymiz)
-	db.conn.Exec("UPDATE files SET folder_id = 0 WHERE folder_id = ?", id)
-	// Ichki papkalarni ham katalogsiz qilamiz (o'chirmaymiz — ildizga ko'chiramiz)
-	db.conn.Exec("UPDATE folders SET parent_id = 0 WHERE parent_id = ?", id)
+	db.conn.Exec("UPDATE files SET folder_id = 0 WHERE folder_id = ? AND share_id IN (SELECT id FROM shares WHERE user_id = ?)", id, owner)
+	// Ichki papkalarni ham faqat o'sha eganingki ildizga ko'chiramiz
+	db.conn.Exec("UPDATE folders SET parent_id = 0 WHERE parent_id = ? AND user_id = ?", id, owner)
 	_, err := db.conn.Exec("DELETE FROM folders WHERE id = ?", id)
 	return err
 }
