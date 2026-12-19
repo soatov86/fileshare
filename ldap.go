@@ -703,4 +703,3 @@ func ldapSearchViaCommand(url, bindDN, bindPassword, searchBase, filter string, 
 }
 
 // ---------- Antivirus (ClamAV) ----------
-

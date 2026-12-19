@@ -1,7 +1,11 @@
-﻿package main
+package main
 
 import (
 	"archive/zip"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"log"
@@ -11,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -57,6 +62,61 @@ func handleSharePage(w http.ResponseWriter, r *http.Request) {
 	renderTmpl(w, "share.html", data)
 }
 
+// ---------- Parol bilan himoyalangan share: sessiya tasdiqlash ----------
+//
+// Eski xatti-harakat: /api/verify parolni tekshirib, "verified_<token>=yes"
+// cookie qo'yardi. Cookie qiymati O'ZGARMAS va SERVER BILAN BOGLANMAGAN edi —
+// ya'ni hujumchi parolni bilmasdan ham brauzeriga shu cookie'ni qo'yib
+// (DevTools, XSS, keshlangan havola) fayllarni yuklab olar edi. Parol
+// himoyasi amalda butunlay aylanib o'tilardi.
+//
+// Endi cookie qiymati imzo: HMAC(kalit, token|muddat). Imzosiz, eskirgan yoki
+// boshqa token uchun yasalgan qiymat qabul qilinmaydi.
+
+const shareVerifyCookiePrefix = "verified_"
+
+// shareVerifyTTL — parol tasdig'i qancha vaqt amal qiladi.
+const shareVerifyTTL = time.Hour
+
+func shareVerifySignature(token string, expiresUnix int64) string {
+	mac := hmac.New(sha256.New, getEncryptionKey())
+	fmt.Fprintf(mac, "%s|%d", token, expiresUnix)
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// setShareVerified — tasdiqlangan paroldan keyin cookie o'rnatadi.
+func setShareVerified(w http.ResponseWriter, token string) {
+	exp := time.Now().Add(shareVerifyTTL).Unix()
+	http.SetCookie(w, &http.Cookie{
+		Name:     shareVerifyCookiePrefix + token,
+		Value:    fmt.Sprintf("%d.%s", exp, shareVerifySignature(token, exp)),
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   int(shareVerifyTTL / time.Second),
+	})
+}
+
+// shareVerified — cookie haqiqiy, imzolangan va eskirmaganmi.
+func shareVerified(r *http.Request, token string) bool {
+	c, err := r.Cookie(shareVerifyCookiePrefix + token)
+	if err != nil || c.Value == "" {
+		return false
+	}
+	parts := strings.SplitN(c.Value, ".", 2)
+	if len(parts) != 2 {
+		return false
+	}
+	exp, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || exp < time.Now().Unix() {
+		return false
+	}
+	want := shareVerifySignature(token, exp)
+	// do'qona vaqt taqqoslash: imzoni qayta tiklash hujumlaridan himoya
+	return subtle.ConstantTimeCompare([]byte(want), []byte(parts[1])) == 1
+}
+
 func handleVerifyPassword(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
 		jsonErrI18n(w, r, 405, "method_not_allowed")
@@ -64,6 +124,16 @@ func handleVerifyPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	token := r.FormValue("token")
 	password := r.FormValue("password")
+
+	// Parol brutforsi: har bir token uchun alohida limit. Avval bunday
+	// cheklov yo'q edi — 32 belgili token ni bilmagan holda ham, havolani
+	// olgan har qanday kishi parolni cheksiz marta tanlab ko'rishi mumkin
+	// edi (4 belgili raqamli parol bir necha daqiqada topiladi).
+	if !sharePasswordAttempt(token, clientIP(r)) {
+		jsonErrI18n(w, r, 429, "login_blocked")
+		return
+	}
+
 	share, err := db.GetShareByToken(token)
 	if err != nil {
 		jsonErrI18n(w, r, 404, "not_found")
@@ -74,10 +144,12 @@ func handleVerifyPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(share.PasswordHash), []byte(password)); err != nil {
+		sharePasswordFail(token, clientIP(r))
 		jsonErrI18n(w, r, 401, "wrong_password")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "verified_" + token, Value: "yes", Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 3600})
+	clearSharePasswordAttempts(token, clientIP(r))
+	setShareVerified(w, token)
 	jsonOut(w, map[string]bool{"ok": true})
 }
 
@@ -99,12 +171,9 @@ func handleDownload(w http.ResponseWriter, r *http.Request) {
 		httpErrI18n(w, r, "limit_reached", 403)
 		return
 	}
-	if share.HasPassword {
-		cookie, err := r.Cookie("verified_" + token)
-		if err != nil || cookie.Value != "yes" {
-			httpErrI18n(w, r, "password_required", 401)
-			return
-		}
+	if share.HasPassword && !shareVerified(r, token) {
+		httpErrI18n(w, r, "password_required", 401)
+		return
 	}
 
 	// Fayl ID berilganmi yoki hammasi?
@@ -179,12 +248,9 @@ func handlePreview(w http.ResponseWriter, r *http.Request) {
 		httpErrI18n(w, r, "not_available", 403)
 		return
 	}
-	if share.HasPassword {
-		cookie, err := r.Cookie("verified_" + token)
-		if err != nil || cookie.Value != "yes" {
-			httpErrI18n(w, r, "password_required", 401)
-			return
-		}
+	if share.HasPassword && !shareVerified(r, token) {
+		httpErrI18n(w, r, "password_required", 401)
+		return
 	}
 
 	if len(parts) < 2 {

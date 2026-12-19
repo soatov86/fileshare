@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"fmt"
@@ -426,7 +426,6 @@ func backupKeep() int {
 	return n
 }
 
-
 // ---------- Upload ----------
 
 func handleUploadPage(w http.ResponseWriter, r *http.Request) {
@@ -487,14 +486,30 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Katalog va izoh
+	// Katalog va izoh.
+	//
+	// folder_id — foydalanuvchi yuboradigan qiymat. Avval egaligi
+	// tekshirilmasdi: begona papkaning ID'sini yozib, faylni o'sha papkaga
+	// solib bo'lar edi. Keyin o'sha papka egasi /api/folder-files/ orqali
+	// begona fayllarning nomlarini ko'rar edi (IDOR).
 	folderID, _ := strconv.ParseInt(r.FormValue("folder_id"), 10, 64)
+	if folderID > 0 {
+		// Anonim yuklashda papka tushunchasi yo'q; kirgan foydalanuvchida
+		// esa faqat o'z papkasi hisobga olinadi. Aks holda fayl ildizga
+		// tushadi — begona papkaga emas.
+		if user == nil {
+			folderID = 0
+		} else if owner, ferr := db.GetFolderOwnerID(folderID); ferr != nil || owner != user.ID {
+			folderID = 0
+		}
+	}
 	description := r.FormValue("description")
 
 	// Fayllarni saqlash (bir nechta bo'lishi mumkin)
 	form := r.MultipartForm
 	var savedFiles []FileRecord
 	var avBlocked []string
+	dbErr := false
 	totalSize := int64(0)
 
 	for _, headers := range form.File["files"] {
@@ -541,13 +556,26 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 			avBlocked = append(avBlocked, headers.Filename)
 			continue
 		}
-		db.InsertFile(share.ID, headers.Filename, size, mime, storageName, folderID, description)
+		// InsertFile xatosi avval YUTILAREDI: fayl diskda yozilgan, DB'da
+		// yo'q qolardi. Foydalanuvchi "yuklandi" deb o'ylar, lekin fayl
+		// hech qayerda ko'rinmas, so'ng CleanupOrphanFiles (soatiga bir)
+		// uni "orphan" deb o'chirardi — ya'ni ma'lumot yo'qolardi.
+		if err := db.InsertFile(share.ID, headers.Filename, size, mime, storageName, folderID, description); err != nil {
+			log.Printf("⚠ DB'ga yozib bo'lmadi (%s): %v — fayl o'chiriladi", headers.Filename, err)
+			os.Remove(dstPath)
+			dbErr = true
+			continue
+		}
 		savedFiles = append(savedFiles, FileRecord{OriginalName: headers.Filename, Size: size})
 		totalSize += size
 	}
 
 	if len(savedFiles) == 0 {
 		db.DeleteShare(share.ID)
+		if dbErr {
+			jsonErrI18n(w, r, 500, "db_error")
+			return
+		}
 		if len(avBlocked) > 0 {
 			jsonErrI18n(w, r, 400, "av_blocked")
 			return
@@ -587,7 +615,9 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 		}
 		uploader := usernameOrAnon(r)
 		shareURL := baseURL + "/s/" + share.Token
-		go notifyUploadMulti(uploader, names, shareURL, expiresAt)
+		safeGo("notifyUploadMulti", func() {
+			notifyUploadMulti(uploader, names, shareURL, expiresAt)
+		})
 	}
 
 	jsonOut(w, map[string]interface{}{

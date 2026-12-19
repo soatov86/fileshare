@@ -302,7 +302,11 @@ func NewDB(path string) (*DB, error) {
 		}
 	}
 
-	return &DB{conn: conn}, nil
+	d := &DB{conn: conn}
+	// Eski (Go formatidagi) expires_at yozuvlarini tuzatamiz — aks holda
+	// ular muddat bo'yicha solishtiruvlarga tushmay qoladi.
+	d.normalizeTimestamps()
+	return d, nil
 }
 
 // migrateAuditColumns — audit_logs'dagi eski ustun nomlarini (user_name,
@@ -432,9 +436,12 @@ func (db *DB) GetUser(username string) (*UserRecord, error) {
 	u.IsAdmin = isAdmin == 1
 	u.TotpEnabled = totpEnabled == 1
 	u.CreatedAt = createdAt
-	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte("")); err == nil {
-		// empty password check skipped
-	}
+	// Eski kod bu yerda `bcrypt.CompareHashAndPassword(hash, "")` chaqirardi
+	// (natijasi ishlatilmas, "empty password check skipped" izohi bilan).
+	// GetUser HAR BIR HTTP so'rovda getSessionUser orqali ishlaydi,
+	// bcrypt'ning o'zi esa ataylab sekin (~50-100 ms) — ya'ni oddiy
+	// bir necha o'n so'rov server CPU'sini to'ldirar edi. Behuda ish —
+	// olib tashlandi.
 	u.PasswordHash = hash
 	// TOTP secret DB'da shifrlangan; decryptString "enc:" prefiksi bo'lmagan
 	// eski (ochiq) yozuvlarni o'zgarishsiz qaytaradi.
@@ -664,9 +671,13 @@ func (db *DB) CreateShare(userID int64, password string, expiresAt *time.Time, m
 		hash, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 		passwordHash = string(hash)
 	}
-	var expires sql.NullTime
+	// Diqqat: string sifatida yozamiz (sqliteTime) — Go time.Time'ni
+	// to'g'ridan-to'g'ri berish SQLite formatiga mos kelmaydigan satr
+	// hosil qiladi va datetime() bilan solishtirish ishlamaydi.
+	// Batafsil: ExtendShare izohi.
+	var expires sql.NullString
 	if expiresAt != nil {
-		expires = sql.NullTime{Time: *expiresAt, Valid: true}
+		expires = sql.NullString{String: sqliteTime(*expiresAt), Valid: true}
 	}
 	res, err := db.conn.Exec(`INSERT INTO shares (token, user_id, password_hash, expires_at, max_downloads) VALUES (?, ?, ?, ?, ?)`,
 		token, userID, passwordHash, expires, maxDownloads)
@@ -784,9 +795,122 @@ func (db *DB) TryConsumeDownload(id int64) bool {
 	return n == 1
 }
 
+// sqliteTime — vaqtni SQLite'ning o'zi tushunadigan ko'rinishga keltiradi.
+//
+// JUDA MUHIM. Avval `expires_at` ga Go `time.Time` to'g'ridan-to'g'ri
+// berilar edi va haydovchi uni "2026-12-26 02:16:35.870094046 +0000 UTC"
+// ko'rinishida yozar edi. SQLite'ning datetime()/date() funksiyalari esa
+// "2006-01-02 15:04:05" formatini kutadi va boshqa format uchun NULL
+// qaytaradi. Oqibatda:
+//
+//	ExtendShare:  expires_at = datetime("<Go formati>", '+7 days')  ->  NULL
+//
+// Ya'ni muddatni uzaytirish har safar havolani UMRBOD (expires_at = NULL)
+// qilib qo'yar edi — muddat tugashi, uni tozalash va muddati tugayotgani
+// haqidagi ogohlantirish ham shu ustunda ishlaydi, ya'ni bunday havola
+// hech qachon o'chirilmas edi. Xato o'zini ko'rsatmasdi: UPDATE muvaffaqiyatli
+// deb qaytardi.
+const sqliteTimeLayout = "2006-01-02 15:04:05"
+
+func sqliteTime(t time.Time) string {
+	return t.UTC().Format(sqliteTimeLayout)
+}
+
+// parseDBTime — DB'dagi vaqtni turli formatlarda o'qiydi.
+// Eski yozuvlar (Go formati) ham, SQLite formati ham keladi.
+func parseDBTime(s string) (time.Time, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return time.Time{}, false
+	}
+	layouts := []string{
+		sqliteTimeLayout,
+		"2006-01-02 15:04:05.999999999 -0700 MST",
+		"2006-01-02T15:04:05Z07:00",
+		"2006-01-02 15:04:05.999999999+00:00",
+		"2006-01-02",
+	}
+	for _, l := range layouts {
+		if t, err := time.Parse(l, s); err == nil {
+			return t.UTC(), true
+		}
+	}
+	return time.Time{}, false
+}
+
+// normalizeTimestamps — mavjud yozuvlarni SQLite formatiga keltiradi.
+//
+// Xato tuzatilgunga qadar yaratilgan share'larning `expires_at` maydoni
+// Go formatida qolgan: ularni datetime() bilan solishtirib bo'lmaydi va
+// ExtendShare ularda ham NULL beradi. Bir marta, ishga tushishda
+// tozalanadi.
+func (db *DB) normalizeTimestamps() {
+	rows, err := db.conn.Query("SELECT id, expires_at FROM shares WHERE expires_at IS NOT NULL")
+	if err != nil {
+		return
+	}
+	type row struct {
+		id  int64
+		raw string
+	}
+	var bad []row
+	for rows.Next() {
+		var id int64
+		var raw sql.NullString
+		if rows.Scan(&id, &raw) != nil {
+			continue
+		}
+		if !raw.Valid {
+			continue
+		}
+		// SQLite formati allaqachon to'g'ri — tegmaymiz
+		if _, err := time.Parse(sqliteTimeLayout, raw.String); err == nil {
+			continue
+		}
+		if t, ok := parseDBTime(raw.String); ok {
+			bad = append(bad, row{id, sqliteTime(t)})
+		}
+	}
+	rows.Close()
+
+	for _, r := range bad {
+		if _, err := db.conn.Exec("UPDATE shares SET expires_at = ? WHERE id = ?", r.raw, r.id); err != nil {
+			log.Printf("⚠ expires_at normalizatsiyasi (id=%d) xato: %v", r.id, err)
+		}
+	}
+	if len(bad) > 0 {
+		log.Printf("🧹 %d ta share'ning expires_at maydoni SQLite formatiga keltirildi", len(bad))
+	}
+}
+
+// ExtendShare — havola muddatini days kunga uzaytiradi.
+//
+// Avval bu SQL tomonida `datetime(...)` orqali hisoblanar edi va yuqoridagi
+// format xatosi tufayli expires_at ni NULL ga aylantirar edi. Endi hisob
+// Go tomonida bajariladi va natija aniq SQLite formatida yoziladi.
 func (db *DB) ExtendShare(id int64, days int) error {
-	_, err := db.conn.Exec("UPDATE shares SET expires_at = datetime(COALESCE(expires_at, datetime('now')), ?) WHERE id = ?",
-		fmt.Sprintf("+%d days", days), id)
+	// Salbiy/noto'g'ri qiymatlar muddatni orqaga surib, havolani darhol
+	// yopib qo'ymasligi kerak.
+	if days <= 0 {
+		days = 7
+	}
+	if days > 3650 {
+		days = 3650
+	}
+
+	var raw sql.NullString
+	if err := db.conn.QueryRow("SELECT expires_at FROM shares WHERE id = ?", id).Scan(&raw); err != nil {
+		return err
+	}
+	base := time.Now().UTC()
+	// Uzaytirish JORIY muddatdan boshlanadi (agar u kelajakda bo'lsa),
+	// aks holda hozirgi vaqtdan.
+	if raw.Valid {
+		if t, ok := parseDBTime(raw.String); ok && t.After(base) {
+			base = t
+		}
+	}
+	_, err := db.conn.Exec("UPDATE shares SET expires_at = ? WHERE id = ?", sqliteTime(base.AddDate(0, 0, days)), id)
 	return err
 }
 
@@ -935,7 +1059,28 @@ func (db *DB) DeleteOrphanRows(dryRun bool) (files, shares int, bytes int64, err
 
 // CleanupOrphanFiles — DB'da yo'q, diskda bor fayllarni o'chirish
 // (AV bloklangan, copy xato bo'lgan yoki qo'lda o'chirilgan share'lardan qolgan)
+//
+// UCHTA HIMOYA (bularsiz ma'lumot yo'qotish xavfi bor edi):
+//
+//  1. YUKLANAYOTGAN FAYL. Upload atomik emas: fayl diskka yoziladi, keyin
+//     DB'ga qo'shiladi. Shu ikki lahzada fayl "DB'da yo'q, diskda bor"
+//     ko'rinadi — tozalagich ishga tushsa, foydalanuvchi hali yuklab
+//     bo'lmagan faylini yo'qotardi. Shuning uchun oxirgi o'zgartirilganiga
+//     orphanGrace dan kam vaqt o'tgan faylga tegmaymiz.
+//
+//  2. BO'SH DB. Agar DB'da umuman fayl yozuvi bo'lmasa, "orphan"ni
+//     aniqlab bo'lmaydi va katalogdagi HAMMA fayl o'chirilardi (masalan
+//     DB qayta tiklangan, disk esa eski holatida). Bunday holda
+//     to'xtaymiz.
+//
+//  3. NOTO'G'RI/MOUNT BO'LMAGAN DATA_DIR. O'chiriladigan fayllar soni
+//     DB'dagilardan bir necha barobar ko'p bo'lsa — bu odatda yo'l
+//     xatoligi. O'chirmay, log'ga yozamiz.
 func (db *DB) CleanupOrphanFiles() int {
+	// 1-himoya uchun vaqt chegarasi: katta fayl yuklash bir necha daqiqa
+	// davom etishi mumkin (2 GB), shuning uchun 1 soat — ishonchli chegarа.
+	const orphanGrace = 60 * time.Minute
+
 	rows, err := db.conn.Query("SELECT storage_name FROM files")
 	if err != nil {
 		return 0
@@ -948,19 +1093,53 @@ func (db *DB) CleanupOrphanFiles() int {
 	}
 	rows.Close()
 
+	// 2-himoya: DB'da fayl yozuvi yo'q — katalogni "tozalash" xavfli
+	if len(dbFiles) == 0 {
+		return 0
+	}
+
 	entries, err := os.ReadDir(cfg.DataDir)
 	if err != nil {
 		return 0
 	}
-	removed := 0
+
+	// Avval ro'yxatni tuzamiz, keyin o'chiramiz — 3-himoya uchun
+	var victims []string
+	now := time.Now()
 	for _, e := range entries {
 		if e.IsDir() {
 			continue
 		}
-		if !dbFiles[e.Name()] {
-			if os.Remove(cfg.DataDir+"/"+e.Name()) == nil {
-				removed++
-			}
+		name := e.Name()
+		if dbFiles[name] {
+			continue
+		}
+		// Maxfiy/tizim fayllarini hech qachon o'chirmaymiz: ular DataDir
+		// ichida bo'lishi mumkin (zaxira, kalit, config) va DB'da yo'q.
+		if strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".db") ||
+			strings.HasSuffix(name, ".key") || strings.HasSuffix(name, ".env") ||
+			strings.HasSuffix(name, ".enc_key") || strings.HasSuffix(name, ".bak") ||
+			strings.HasSuffix(name, ".gz") {
+			continue
+		}
+		if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) < orphanGrace {
+			continue // 1-himoya: yuklanayotgan yoki endigina yaratilgan
+		}
+		victims = append(victims, name)
+	}
+
+	// 3-himoya
+	if len(victims) > 2*len(dbFiles) && len(victims) > 20 {
+		log.Printf("⚠ Orphan tozalash BEKOR QILINDI: %d fayl DB'da yo'q, "+
+			"lekin DB'da faqat %d fayl bor — DATA_DIR noto'g'ri yoki mount "+
+			"bo'lmagan bo'lishi mumkin (%s)", len(victims), len(dbFiles), cfg.DataDir)
+		return 0
+	}
+
+	removed := 0
+	for _, name := range victims {
+		if os.Remove(filepath.Join(cfg.DataDir, name)) == nil {
+			removed++
 		}
 	}
 	return removed

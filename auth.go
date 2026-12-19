@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"log"
@@ -178,16 +178,21 @@ func handleLoginPage(w http.ResponseWriter, r *http.Request) {
 							attrs, searchErr := ldapSearchViaCommand(ldapURL, ldapBindDN, ldapBindPW, ldapBase, ldapFilter, []string{"displayName", "telephoneNumber", "department", "title"})
 							if searchErr != nil {
 								log.Printf("[LDAP] attribute search error: %v", searchErr)
-							} else {
-								log.Printf("[LDAP] search result: %v", attrs)
 							}
+							// Xavfsizlik: atributlarning O'ZI log'ga yozilmaydi.
+							// displayName/telephoneNumber — xodimning shaxsiy
+							// ma'lumoti (shartli PII). Jurnal ko'pincha keng
+							// doiraga ochiq yoki log yig'uv tizimga uzatiladi,
+							// holbuki bu ma'lumot allaqachon DB'da saqlanadi va
+							// kerak bo'lsa shu yerdan olinadi.
 							if searchErr == nil && len(attrs) > 0 {
 								fullName := attrs["displayName"]
 								phone := attrs["telephoneNumber"]
 								department := attrs["department"]
 								position := attrs["title"]
 								db.UpdateUserLDAPAttributes(username, fullName, phone, department, position)
-								log.Printf("[LDAP] attributes saved for %s: name=%s phone=%s dept=%s pos=%s", username, fullName, phone, department, position)
+								log.Printf("[LDAP] attributes saved for %s (%d ta maydon to'ldirildi)",
+									sanitizeLogLine(username), len(attrs))
 							} else if searchErr != nil {
 								log.Printf("[LDAP] attribute search failed: %v", searchErr)
 							}
@@ -261,7 +266,11 @@ func handleRegisterPage(w http.ResponseWriter, r *http.Request) {
 		}
 		username := r.FormValue("username")
 		password := r.FormValue("password")
-		if len(username) < 3 || len(password) < 4 {
+		// Parol uzunligi — admin/CLI tomonidagi talab bilan BIR XIL (8).
+		// Avval 4 belgi yetarli edi: bu ichki tarmoqdagi hisoblar uchun
+		// juda zaif (4 belgili raqamli parol brutfors bilan bir necha
+		// daqiqada topiladi).
+		if len(username) < 3 || len(password) < 8 {
 			renderTmpl(w, "register.html", map[string]string{"Error": i18nErr(r, "reg_short")})
 			return
 		}

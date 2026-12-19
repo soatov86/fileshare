@@ -19,12 +19,34 @@ const (
 type loginAttempt struct {
 	count    int
 	blockedT time.Time // blok tugash vaqti
+	lastSeen time.Time // oxirgi urinish (tozalash uchun)
 }
 
 var (
 	loginMu       sync.Mutex
 	loginAttempts = map[string]*loginAttempt{}
+	loginSwept    time.Time
 )
+
+// loginSweepLocked — eskirgan urinish yozuvlarini o'chiradi.
+//
+// Yozuvlar faqat "to'g'ri parol bilan kirilganda" yoki blok muddati
+// o'tgach (shu kalit so'ralganda) tozalanardi. Hisoblagichi to'lmagan
+// har bir noyob IP+login juftligi esa abadiy qolardi — masalan skaner
+// yoki avtomatik hujum minglab login nomlarini sinasa, xotira
+// o'sib borardi. Chaqiruvchi loginMu ni ushlab turadi.
+func loginSweepLocked(now time.Time) {
+	if now.Sub(loginSwept) < time.Minute {
+		return
+	}
+	loginSwept = now
+	for k, a := range loginAttempts {
+		// Blok tugagan va uzoq vaqt harakatsiz yozuvlar kerak emas
+		if now.Sub(a.lastSeen) > loginBlockDuration && now.After(a.blockedT) {
+			delete(loginAttempts, k)
+		}
+	}
+}
 
 func attemptKey(ip, username string) string {
 	return ip + "|" + strings.ToLower(username)
@@ -58,6 +80,8 @@ func recordFailedLogin(ip, username string) {
 		loginAttempts[key] = a
 	}
 	a.count++
+	a.lastSeen = time.Now()
+	loginSweepLocked(a.lastSeen)
 	if a.count >= loginMaxAttempts {
 		a.blockedT = time.Now().Add(loginBlockDuration)
 		log.Printf("🔒 Login bloklandi: %s (IP: %s) — %d ta urinish", username, ip, a.count)

@@ -215,8 +215,13 @@ func handleAdminShareAction(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, map[string]bool{"ok": true})
 	case len(parts) > 1 && parts[1] == "extend":
 		days := 7
-		if v, err := strconv.Atoi(parts[2]); err == nil {
-			days = v
+		// parts[2] majburiy EMAS: "/admin/api/share/123/extend" so'rovida
+		// index out of range panic bo'lardi (bitta so'rov butun
+		// protsessni qulatadi).
+		if len(parts) > 2 {
+			if v, err := strconv.Atoi(parts[2]); err == nil {
+				days = v
+			}
 		}
 		db.ExtendShare(id, days)
 		db.AddAudit("admin", "share_extend", fmt.Sprintf("share_id=%d days=%d (admin)", id, days), clientIP(r))
@@ -628,11 +633,12 @@ func handleFileVersions(w http.ResponseWriter, r *http.Request) {
 		jsonErrI18n(w, r, 403, "not_available")
 		return
 	}
-	if share.HasPassword {
-		if cookie, cerr := r.Cookie("verified_" + parts[0]); cerr != nil || cookie.Value != "yes" {
-			jsonErrI18n(w, r, 401, "password_required")
-			return
-		}
+	// Imzolangan cookie talab qilinadi (qarang: shareVerified) — eski
+	// "verified_<token>=yes" qiymatini hujumchi o'zi qo'yib parolni
+	// aylanib o'tar edi.
+	if share.HasPassword && !shareVerified(r, parts[0]) {
+		jsonErrI18n(w, r, 401, "password_required")
+		return
 	}
 	fileID, err := strconv.ParseInt(parts[1], 10, 64)
 	if err != nil {
@@ -989,12 +995,9 @@ func handleFileInfo(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"not available"}`, 403)
 		return
 	}
-	if share.HasPassword {
-		cookie, err := r.Cookie("verified_" + token)
-		if err != nil || cookie.Value != "yes" {
-			http.Error(w, `{"error":"password required"}`, 401)
-			return
-		}
+	if share.HasPassword && !shareVerified(r, token) {
+		http.Error(w, `{"error":"password required"}`, 401)
+		return
 	}
 	fileID, err := strconv.ParseInt(parts[1], 10, 64)
 	if err != nil {

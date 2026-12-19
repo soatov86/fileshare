@@ -20,6 +20,7 @@ type rateEntry struct {
 var (
 	rateMu    sync.Mutex
 	rateTable = map[string]*rateEntry{}
+	rateSwept time.Time
 )
 
 // limitRatePerHour va limitMaxTotalSize — ish vaqtida o'zgartiriladigan
@@ -53,10 +54,32 @@ func loadRuntimeSettings() {
 	limitMaxTotalSize.Store(t)
 }
 
+// rateSweepLocked — muddati o'tgan rate yozuvlarini tozalaydi.
+//
+// Avval rateTable HECH QACHON tozalanmasdi: har bir noyob IP yoki
+// "ip:endpoint" kaliti yangi yozuv qo'shardi. Katta/aynanmovchi tarmoqda
+// (IPv6 manzillari, DHCP havzalari) bu xotirani sekin-asta to'ldirib,
+// soatlar/kunlar davomida protsessni OOM qilardi — bitta xizmat butun
+// tizim uchun fayl almashinuvni to'xtatar edi.
+//
+// Chaqiruvchi rateMu ni ushlab turadi.
+func rateSweepLocked(now time.Time) {
+	if now.Sub(rateSwept) < time.Minute {
+		return
+	}
+	rateSwept = now
+	for k, e := range rateTable {
+		if now.After(e.reset) {
+			delete(rateTable, k)
+		}
+	}
+}
+
 func rateLimitOK(ip string) bool {
 	rateMu.Lock()
 	defer rateMu.Unlock()
 	now := time.Now()
+	rateSweepLocked(now)
 	e, ok := rateTable[ip]
 	if !ok || now.After(e.reset) {
 		rateTable[ip] = &rateEntry{count: 1, reset: now.Add(time.Hour)}
@@ -74,6 +97,7 @@ func rateLimitCheck(key string, limit int, window time.Duration) bool {
 	rateMu.Lock()
 	defer rateMu.Unlock()
 	now := time.Now()
+	rateSweepLocked(now)
 	e, ok := rateTable[key]
 	if !ok || now.After(e.reset) {
 		rateTable[key] = &rateEntry{count: 1, reset: now.Add(window)}

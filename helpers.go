@@ -9,10 +9,30 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
 )
+
+// ---------- fon gorutinlari ----------
+
+// safeGo — goroutine'ni panic'dan himoyalab ishga tushiradi.
+//
+// Go'da goroutine ichidagi nazoratsiz panic BUTUN PROTSESSNI qulatadi —
+// ya'ni bitta Telegram xabari yoki kutilmagan bir holat butun fayl
+// almashinuv xizmatini to'xtatardi. Bunday "yon" ishlar uchun shu o'ram
+// ishlatiladi: panic log'ga yoziladi, xizmat ishlayveradi.
+func safeGo(name string, fn func()) {
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("⚠ %s goroutine panic: %v\n%s", name, r, debug.Stack())
+			}
+		}()
+		fn()
+	}()
+}
 
 // ---------- Formatlash yordamchilari ----------
 
@@ -332,14 +352,14 @@ var errMessages = map[string][3]string{
 	"token_not_set":        {"Token sozlanmagan", "Токен не настроен", "Token not configured"},
 	"json_error":           {"JSON xato", "Ошибка JSON", "JSON error"},
 	"login_wrong":          {"Login yoki parol noto'g'ri", "Неверный логин или пароль", "Wrong username or password"},
-	"reg_short":            {"Login ≥3, parol ≥4 belgi", "Логин ≥3, пароль ≥4 символа", "Username ≥3, password ≥4 chars"},
+	"reg_short":            {"Login ≥3, parol ≥8 belgi", "Логин ≥3, пароль ≥8 символов", "Username ≥3, password ≥8 chars"},
+	"db_error":             {"Serverda xato (ma'lumotlar bazasi) — qayta urinib ko'ring", "Ошибка сервера (база данных) — попробуйте снова", "Server error (database) — please try again"},
 	"reg_invalid_username": {"Login faqat harf, raqam, . _ - bo'lishi mumkin", "Логин может содержать только буквы, цифры, . _ -", "Username may contain only letters, digits, . _ -"},
 	"reg_taken":            {"Bu login band", "Этот логин занят", "This username is taken"},
 	"reg_disabled":         {"Ro'yxatdan o'tish vaqtincha o'chirilgan", "Регистрация временно отключена", "Registration is temporarily disabled"},
 	"av_blocked":           {"Fayl(x)lar virusli deb topildi — yuklash bloklandi", "Файл(ы) определены как вирусные — загрузка заблокирована", "File(s) detected as malicious — upload blocked"},
 	"2fa_bad_code":         {"2FA kodi noto'g'ri", "Неверный код 2FA", "Invalid 2FA code"},
 	"2fa_not_setup":        {"2FA sozlanmagan", "2FA не настроена", "2FA is not configured"},
-	"db_error":             {"Ma'lumotlar bazasi xato", "Ошибка базы данных", "Database error"},
 }
 
 func detectLang(r *http.Request) int {
@@ -367,7 +387,18 @@ func i18nErr(r *http.Request, key string) string {
 // sniff qilib text/plain yuboradi — brauzer HTML'ni xom matn ko'rsatadi.
 func renderTmpl(w http.ResponseWriter, name string, data interface{}) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	tmpl.ExecuteTemplate(w, name, data)
+	// tmpl nil bo'lsa (shablonlar papkasi topilmasa yoki yuklanmasa)
+	// ExecuteTemplate nil pointer panic qilardi — ya'ni xizmat butunlay
+	// ishlamay, har bir so'rovda protsess qular edi. Bunday holda hech
+	// bo'lmasa aniq xato ko'rsatamiz va log'ga yozamiz.
+	if tmpl == nil {
+		log.Printf("⚠ shablonlar yuklanmagan — %s chiqarib bo'lmadi", name)
+		http.Error(w, "Server xatosi: shablonlar topilmadi", http.StatusInternalServerError)
+		return
+	}
+	if err := tmpl.ExecuteTemplate(w, name, data); err != nil {
+		log.Printf("⚠ shablon xatosi (%s): %v", name, err)
+	}
 }
 
 // jsonErrI18n — Accept-Language'ga qarab JSON xato
